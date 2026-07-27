@@ -1,0 +1,324 @@
+# Design
+
+Agreed architecture and the reasoning behind it. This document is the "why". It
+should change rarely. For "what's next and where are we", see [PLAN.md](PLAN.md).
+
+## 1. Goal
+
+The Yahboom RDK X3 robot acts as one player in a Magic: the Gathering **Cube**
+draft (a singleton pool of ~600 cards, one copy each).
+
+Loop, from the robot's point of view:
+
+1. Humans lay a pack (15 cards at the start of a pack, decreasing by one per
+   pick) face-up on a mat in front of the robot.
+2. A human presses a button to signal "look and choose".
+3. The robot recognises every card on the mat.
+4. The robot picks one, using its pool and the draft state as context.
+5. The robot announces the pick out loud (TTS) and highlights it on the GUI.
+6. Humans move the physical cards. The robot never touches a card.
+
+Non-goals: the robot does not shuffle, deal, pass, or build a deck. It only
+observes a pack and names a pick.
+
+## 2. Recognition approach
+
+**Contour detection plus perceptual hashing against a database built from the
+cube's own card images.** No neural network.
+
+Pipeline:
+
+1. Locate the mat via its ArUco corner markers, compute the image-to-mat
+   homography, and rectify to a flat top-down view. Everything outside the mat
+   is discarded.
+2. Find card quadrilaterals with plain OpenCV (adaptive threshold, contours,
+   `approxPolyDP` for 4-corner shapes, filter by area and by the ~0.72 card
+   aspect ratio).
+3. Perspective-warp each quad to a canonical card image.
+4. Crop a fixed inset off all edges (see [6](#6-sleeves)).
+5. Compute a perceptual hash (pHash, 16x16 = 256 bits).
+6. Nearest-neighbour Hamming lookup against the precomputed cube database,
+   with a margin threshold below which the match is **rejected** rather than
+   guessed.
+
+### 2.1 Why not a fine-tuned object detector
+
+Rejected. The blocker is the retraining treadmill: cube lists change often, and
+every swap would mean regenerating synthetic data and retraining a 600-class
+model. With hashing, a cube update is one run of the database builder. Secondary
+problems: exactly one real sample per class; 600-way fine-grained discrimination
+between objects identical in shape, differing only in a small art region, is a
+poor fit for a detector head at detection resolution; and the target boards are
+slow.
+
+### 2.2 Why not OCR as the primary recogniser
+
+Rejected as primary, kept as a fallback. Resolution kills it at the wide shot.
+Fifteen cards on an A3 mat at 1080p gives ~4.6 px/mm. Card title cap-height is
+~2.5mm, so ~12px, where Tesseract wants 20 to 30px. The art box is ~52mm wide,
+so ~240px, far more than pHash needs. The wide shot has ample signal for hashing
+and not enough for OCR. OCR also degrades on foils, glare, and old card frames
+in a way art hashing mostly does not.
+
+**Kept as a fallback:** when a card's hash margin is below threshold, the arm
+camera can move in for a close-up of that one card and OCR its title line. At
+close range OCR's resolution problem disappears.
+
+### 2.3 What makes this easier than a general card scanner
+
+Three properties of the problem, all of which the design exploits:
+
+- **Only the name matters, not the printing.** The database is keyed by hash
+  with the **oracle name** as the value, many-to-one. Confusing two printings of
+  Lightning Bolt is a non-error.
+- **The answer space is closed at ~600 names.** Any match resolving to a name
+  outside the cube is rejected. This absorbs most of the accuracy cost of having
+  many rows per name.
+- **Singleton constraints.** A card the robot has already drafted cannot
+  reappear, and no card appears twice within one pack. Both are usable as hard
+  filters on the match.
+
+## 3. Card variants and proxies
+
+Variants are not a classification problem here, they are just extra rows. About
+600 names times ~5 arts each is ~3000 rows, and nearest-neighbour over 3000
+256-bit hashes is microseconds.
+
+- **Default: include every distinct art** for each of the cube's oracle IDs
+  (Scryfall's "Unique Artwork" bulk file, or `unique=art` on the search API).
+  If the CubeCobra list happens to carry correct per-card printing IDs, one row
+  per card would suffice, but relying on that is how you get a surprise on
+  draft night.
+- **Double-faced cards:** include front faces, and back faces too since they
+  are free, in case one is laid down wrong.
+- **Proxies.** This cube uses professionally printed proxies that reproduce the
+  official card face. Those should hash fine: pHash runs on a DCT of the
+  greyscale image, so it is robust to the colour and gamma shifts that proxy
+  printing introduces, and lower print sharpness is irrelevant at 16x16. The
+  case that genuinely breaks is a proxy using **custom or alt art that never
+  appeared on a real printing**. Nothing derived from Scryfall can match that.
+
+### 3.1 Enrollment pass
+
+The escape hatch that turns "very likely" into "known". Once, before the first
+draft: lay the whole cube out in batches of 30 to 40 on the mat, scan each
+batch, and have the system report **only the cards it could not match**. Those
+get labelled by hand and added as rows.
+
+For a 600 cube that is ~15 to 20 batches, call it 20 minutes. It catches custom
+art, validates the whole database in advance, captures the cards as they
+actually look in these sleeves under this lighting, and doubles as a full
+end-to-end system test.
+
+## 4. Physical setup
+
+- **Robot on the draft table**, or on a box on the table if the on-table view
+  angle turns out too shallow. Aim for **45 degrees or steeper** from
+  horizontal; shallow angles make cards visually overlap and squash the art.
+- **Drive motors disabled while in drafting mode.** A wheeled robot sitting on a
+  table next to a few hundred euro of cardboard is a bad combination with a
+  stray joystick input.
+- **A3 landscape mat.** Fifteen sleeved cards in a 5x3 grid with small gaps is
+  about 370x285mm. A3 is 420x297mm, and A3 printing is easy.
+- **Dark matte surface**, so card edges pop by contrast.
+- **Four ArUco markers, one per corner.** OpenCV detects these natively
+  (`cv2.aruco`) and returns sub-pixel corner positions plus an ID. They give:
+  everything-outside-the-mat rejection (no more detecting a phone, a coaster, or
+  a hand as a card); a homography for top-down rectification so cards are proper
+  rectangles regardless of view angle; real-world millimetre coordinates, which
+  the arm needs for pointing later without a separate calibration; and detection
+  of the mat being bumped.
+- **Optional:** faint card-sized outlines printed on the mat as a soft placement
+  guide. Not enforced, detection still runs on contours.
+
+Resolution check: A3 at 1080p is ~4.6 px/mm, at 720p ~3 px/mm, putting the art
+box at 240px or 155px wide. Both are far more than a 16x16 pHash needs, so even
+a 720p arm camera is fine.
+
+## 5. Sleeves
+
+Cards are in Dragon Shield sleeves. Foils are rare.
+
+The contour detector finds the **sleeve** outline, not the card outline. A
+sleeve is ~66x91mm around a ~63x88mm card, so the card content sits inset by
+~1.5mm per edge.
+
+**Fix: after perspective-warping, crop a fixed inset (~4%) off all edges before
+hashing, applied identically to database images and captured images.** This
+normalizes away the sleeve border, and as a bonus removes the card's own black
+border, which differs between old and modern frames.
+
+Dragon Shield backs are opaque and coloured, so a face-down card is trivially
+rejected rather than mis-hashed.
+
+Worth confirming which line the sleeves are: Dragon Shield **Matte** (the common
+cube choice) makes glare largely a non-issue; **Classic** is glossy and will
+lean on the sweep below.
+
+## 6. Glare handling
+
+**Adaptive multi-pose sweep.** Shoot the centre pose first and match everything
+possible. Only move the arm left and right for additional angles **if some cards
+came back unresolved**. Most packs resolve in one shot, saving several seconds
+per pick on the common path. Arm motion plus settle time is slow, so it should
+not be paid unconditionally.
+
+**Best-of per card, not per frame.** Each card independently keeps its best
+match across poses, since the specular hotspot sits on different cards in each
+shot. Associating a card across poses is trivial in mat coordinates via the
+ArUco homography.
+
+**The headlight may hurt more than it helps** for the wide shot. A bright point
+source aimed at sleeved cards produces specular blowout. If room lighting is
+adequate, prefer headlight off for the wide shot and reserve it for close-ups.
+To be settled empirically in phase 0.
+
+## 7. Signalling the pick
+
+Priority order:
+
+1. **Speak the card name (TTS).** Unambiguous, zero calibration, reuses the
+   existing audio bridge. Primary signal.
+2. **Highlight the chosen card on the GUI.** This is the debugging view from day
+   one anyway.
+3. **Point with the arm.** Added last, as theatre. Needs hand-eye calibration
+   plus enough accuracy to disambiguate cards ~7cm apart, which a hobby 6-DOF
+   arm will fight. If the point is a few cm off, the spoken name still resolves
+   it.
+
+**If a card cannot be matched confidently even after the close-up pass, say so**
+("I can't read the card on the left") rather than guessing. A robot that asks
+for help reads as competent; a robot that confidently drafts a card that is not
+there does not.
+
+## 8. Pick engine
+
+Behind a small interface, `pick(pack, pool, pack_num, pick_num) -> card`, so the
+implementation is swappable in one place.
+
+- **First implementation: a static pick-order list.** A CSV of
+  `card_name -> rating`, pick the highest-rated card in the pack, plus a small
+  colour-commitment bonus based on the pool. Roughly 50 lines, deterministic,
+  debuggable, and it makes picks that look reasonable to a table of humans.
+  Crucially it means the earlier phases are not blocked on any ML.
+- **Later: CubeCobra's draftbot.** A trained model with full cube context, open
+  source under ISC. Verify how it can be invoked before designing around it;
+  running the model locally is preferable to a network call mid-draft.
+  Lighter-weight alternatives if it proves awkward to embed:
+  `RyanSaxe/MagicDraftBot`, `madrury/mtg-draftbot`.
+- **Not useful here:** 17Lands data, which covers retail limited, not cube.
+
+## 9. Draft state
+
+The robot tracks pool, pack number and pick number. A single misrecognition
+silently corrupts the pool for the rest of the draft, so the correction path is
+part of the design from the start, not an afterthought:
+
+- Announce the pick out loud and show the boxed frame, so a human catches errors
+  immediately.
+- A "no, that's wrong" input (button or voice) that re-runs recognition or lets
+  a human fix the pool.
+- Infer pack boundaries from card count: pack sizes decrease monotonically
+  within a pack, so `count > previous_count` means a new pack started. An
+  explicit long-press for "new draft" is the override.
+
+## 10. Repository layout and integration
+
+Three pieces, mirroring the existing `robot_link` pattern:
+
+| Where | What |
+|---|---|
+| **This repo** (`mtg_cube_draft`) | Database builder, card detection and matching, draft state machine, pick engine. Pure Python plus OpenCV, no robot imports, own tests and sample images. |
+| **Jetson repo** (`voice_robot_interaction`) | Thin adapter: grab arm camera frames, drive the pose sweep, call the library, send the result over the link. |
+| **Robot repo** (`yahboom_rdk_x3_robot`) | Drafting mode / sub-mode, button handling, TTS announcement, GUI overlay, later arm pointing. |
+
+Consumed as a **git submodule**, same as `robot_link`, for consistency with the
+existing pattern. New message types (`pack_recognized`, `pick_made`, and so on)
+belong in `robot_link.protocol`, since both computers need them.
+
+### 10.1 Internal split: `build/` vs `runtime/`
+
+- **`build/`** runs only on the development PC: Scryfall download, hash database
+  construction, test harness, accuracy reports. Free to use modern Python and
+  whatever dependencies it likes.
+- **`runtime/`** runs on the robot: detect, warp, hash, match, draft state,
+  pick. Stays lean, conservative syntax, minimal dependencies. Only this half
+  becomes a submodule dependency of the robot repos.
+
+This keeps the version floor constraining a small, stable subset rather than
+everything.
+
+### 10.2 Which board runs the recognition
+
+**Undecided, and deliberately reversible.** The arm camera is on the Jetson, but
+its frames are **already relayed to the RDK X3** on port 65433 via
+`arm_camera_relay.py`, so either board can run the CV with no new transport
+work. Keeping `runtime/` strictly board-agnostic means the decision is a
+one-line import change, to be made later by benchmark and by Python version
+(see below).
+
+## 11. Tooling and Python versions
+
+**uv on the PC.** New standalone repo, no legacy, clean wheels for every
+dependency (numpy, opencv, imagehash, requests).
+
+But uv governs the PC only, and **will not govern the robot**. Both target
+boards are ARM with old, pinned, system-level Python: the RDK X3 is Ubuntu 20.04
+/ Python 3.8, and the Jetson Nano on JetPack 4.6 is Ubuntu 18.04 / Python 3.6.
+On the robot the **system OpenCV build** is wanted (vendor-provided, potentially
+CUDA-linked on the Jetson), not a pip wheel. Fighting uv into that environment
+is not worth it.
+
+Consequences, all already reflected above:
+
+- Keep `requires-python = ">=3.12"` in `pyproject.toml`. It describes the dev
+  environment, and lowering it would force uv to resolve older wheels on the PC
+  for no benefit. The robot never installs this project.
+- Enforce runtime compatibility with a **linter target instead**: ruff
+  `target-version = "py38"` scoped to `runtime/`. That catches modern syntax
+  without crippling PC dependency resolution.
+- **Treat OpenCV as assumed-present at runtime**: declared as a dependency for
+  PC development, simply imported on the robot against the system build. Same
+  pattern the existing robot code uses for the hobot libraries.
+- Commit `uv.lock`, but understand it is for PC reproducibility only. The robot
+  never reads it, so modern pins cannot conflict with the boards' interpreters.
+
+If the Jetson turns out to be stuck on Python 3.6 (no dataclasses, no f-string
+`=`, no walrus), that is a painful floor. In that case run the recogniser on the
+RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-recognition).
+
+## 12. Conventions inherited from the robot project
+
+- **Every CLI parameter must also live in a config file** (TOML under
+  `configs/`), with a usable default. Running any script with **zero CLI
+  arguments** must work, because scripts are launched from the IDE Run button.
+  CLI args are overrides layered on config values, never the only way in. A
+  config-only script with no CLI at all is fine and often preferable.
+- **Paths must not depend on the current working directory.** The same script
+  may run with the CWD at the project root or at the script's own folder.
+  Anchor to a stable reference via a single shared project-root helper, not
+  scattered `__file__` arithmetic.
+
+## 13. Open questions
+
+- Is the cube list actually on CubeCobra, and does it export with per-card
+  printing IDs?
+- Dragon Shield **Matte** or **Classic**? Decides how much the glare sweep
+  matters.
+- What Python version does the Jetson repo target? Sets the runtime floor and
+  may decide [10.2](#102-which-board-runs-the-recognition).
+- Headlight on or off for the wide shot?
+
+## 14. References
+
+- [tmikonen, magic-card-detector](https://tmikonen.github.io/quantitatively/2020-01-01-magic-card-detector/), contour plus pHash, the canonical writeup
+- [hj3yoo/mtg_card_detector](https://github.com/hj3yoo/mtg_card_detector)
+- [Moss Machine](https://kairicollections.github.io/Moss-Machines-Magic-the-Gathering-sorting/), 256-bit pHash, contour plus perspective correction
+- [CubeCobra](https://github.com/dekkerglen/CubeCobra) and its
+  [DraftBot primer](https://cubecobra.com/content/article/5f946f71e8f97310047fe794)
+- [RyanSaxe/MagicDraftBot](https://github.com/RyanSaxe/MagicDraftBot),
+  [madrury/mtg-draftbot](https://github.com/madrury/mtg-draftbot)
+
+Note on the CV references: all are 2018-2020 era, so expect old OpenCV APIs and
+bit-rot. Plan is to try one as a phase 0 spike, then own the code rather than
+depend on an unmaintained package.
