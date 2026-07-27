@@ -1,0 +1,77 @@
+# Printable ArUco draft mat, read by mtg_cube_draft/offline/generate_mat.py.
+#
+# The script has no command line interface: run it from the IDE with no arguments and it
+# takes everything from here. See docs/DESIGN.md section 4 for why the mat looks like this.
+#
+# Sizes are millimetres of PRINTED output. The defaults are tuned to A3 landscape and fit
+# with a few millimetres to spare; the script refuses to emit a mat whose cards would cover
+# a marker, so changing a number here fails loudly rather than quietly.
+
+verbose = 1
+
+# --- sheet -------------------------------------------------------------------------------
+page_width_mm = 420.0   # A3 landscape
+page_height_mm = 297.0
+# White border left unprinted. Few printers reach the paper edge, and a dark field that gets
+# clipped there is harmless, whereas a clipped marker is not.
+page_margin_mm = 5.0
+
+# --- markers -----------------------------------------------------------------------------
+# 4x4 is the right trade for four markers: the fewest bits, so the largest cells, so the most
+# robust detection at a distance. DICT_4X4_50 has ids 0 to 49, far more than needed.
+aruco_dictionary = "DICT_4X4_50"
+# One id per corner, in the order top-left, top-right, bottom-right, bottom-left.
+marker_ids = [0, 1, 2, 3]
+# Side of the black ArUco square, its own black border ring included. 18 mm is ~82 px across
+# at 1080p over an A3 width, or ~14 px per cell, with plenty of headroom at 720p.
+marker_size_mm = 18.0
+# White patch printed under each marker. The marker's outer ring is black, so without this it
+# would have nothing to contrast against on the dark field and would not be found at all.
+marker_quiet_zone_mm = 4.0
+# Gap between the edge of the dark field and the white patch.
+marker_inset_mm = 3.0
+
+# --- card slots --------------------------------------------------------------------------
+# Faint placement guides only. Nothing enforces them: recognition runs on contours, and cards
+# are allowed to sit anywhere on the field as long as they do not cover a marker.
+draw_card_slots = true
+card_slot_columns = 5
+card_slot_rows = 3
+# A Dragon Shield sleeve, not the 63 x 88 mm card inside it.
+card_slot_width_mm = 66.0
+card_slot_height_mm = 91.0
+# The column gap is what keeps the outer cards clear of the corner markers, and it is also
+# what keeps two neighbouring cards from merging into one contour. Do not shrink it much.
+card_slot_column_gap_mm = 4.0
+card_slot_row_gap_mm = 5.0
+card_slot_line_width_mm = 0.3
+
+# --- legend ------------------------------------------------------------------------------
+# The calibration bar and the mat's own labelling, printed down the free left-hand strip.
+# The bar is the check on the assumption everything else rests on: that the sheet came out of
+# the printer at 100% scale rather than shrunk to fit.
+draw_legend = true
+calibration_length_mm = 100.0
+legend_text_size_pt = 7.0
+
+# --- colours, RGB 0-255 ------------------------------------------------------------------
+paper_colour = [255, 255, 255]
+# Dark matte field, so card edges show up by contrast (DESIGN.md section 4). Not pure black:
+# a fully saturated black fill is a lot of ink, and heavy ink laydown prints glossy, which is
+# the opposite of what matte is for here. If phase 0 shows black card borders disappearing
+# into the field, this is the knob to turn, and a mid-tone colour is the thing to try.
+field_colour = [30, 32, 38]
+quiet_zone_colour = [255, 255, 255]
+marker_colour = [0, 0, 0]
+card_slot_colour = [70, 74, 82]
+legend_colour = [120, 125, 135]
+
+# --- output ------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory.
+pdf_output = "data/mat/draft_mat.pdf"
+write_png = true
+png_output = "data/mat/draft_mat.png"
+png_dots_per_inch = 150.0
+# Committed, and read by the detector. Regenerating with an unchanged config rewrites it
+# byte-identically, so it only appears in a diff when the mat really has changed.
+geometry_output = "configs/mat_geometry.toml"

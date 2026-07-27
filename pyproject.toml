@@ -32,6 +32,10 @@ offline = [
 
 [dependency-groups]
 dev = [
+    # Only used to READ the mat PDF back in the tests. The PDF writer itself is hand-rolled
+    # and has no dependency, but a format written by hand deserves checking against a real
+    # parser rather than against itself.
+    "pypdf>=6.14.2",
     "pytest>=8.0",
     "ruff>=0.6",
     # Hard check that runtime/ really is Python 3.8 compatible. Ruff's

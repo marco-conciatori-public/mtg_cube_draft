@@ -27,6 +27,24 @@ submodule.
 | `mtg_cube_draft/paths.py`, `config.py` | both | project-root path anchoring and TOML config loading, so they follow the stricter runtime rules |
 | `configs/` | both | TOML configuration, one file per script, with a usable default for every parameter |
 
+`configs/mat_geometry.toml` is the exception to "one file per script": it is a generated,
+committed artifact describing where the mat's ArUco markers sit, written by the mat generator
+and read by the detector so the two cannot disagree.
+
+## The mat
+
+```bash
+uv run python mtg_cube_draft/offline/generate_mat.py   # or just press Run in the IDE
+```
+
+Writes `data/mat/draft_mat.pdf` (the thing to print), a preview PNG next to it, and
+regenerates `configs/mat_geometry.toml`.
+
+**Print the PDF at 100% scale, not "fit to page", then measure the 100 mm calibration bar on
+the left edge with a ruler.** Every millimetre the robot later reports is derived from the
+printed marker size, so a silently rescaled print is a constant error in everything
+downstream with nothing to reveal it.
+
 ## Development
 
 ```bash
@@ -37,9 +55,9 @@ uv run ruff format .     # format
 uv run vermin mtg_cube_draft   # hard check that robot-bound code is Python 3.8 safe
 ```
 
-`ruff` defaults to a `py38` target repo-wide; `mtg_cube_draft/offline/ruff.toml` lifts it
-to `py312` for the PC-only half. Ruff's target guides its rules but does not reject newer
-syntax, which is why `vermin` is the actual gate. See
+`ruff` defaults to a `py38` target repo-wide; `mtg_cube_draft/offline/ruff.toml` and
+`tests/ruff.toml` lift it to `py312` for the two PC-only halves. Ruff's target guides its
+rules but does not reject newer syntax, which is why `vermin` is the actual gate. See
 [docs/DESIGN.md section 11](docs/DESIGN.md#11-tooling-and-python-versions).
 
 ## Related repos

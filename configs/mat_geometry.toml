@@ -1,0 +1,61 @@
+# GENERATED FILE, do not edit by hand.
+# Produced by mtg_cube_draft/offline/generate_mat.py from configs/generate_mat.toml.
+#
+# This is the contract between the printed mat and the detector: both sides come from
+# the same layout, so they cannot disagree. If this file changes, the physical mat has
+# to be reprinted, and the reverse is just as true.
+#
+# Mat coordinates: origin at the top-left corner of the sheet, x right, y down,
+# millimetres. Every marker is printed upright, so the corner order below is the same
+# order cv2.aruco.detectMarkers returns: top-left, top-right, bottom-right, bottom-left.
+#
+# The millimetre values assume the sheet was printed at 100% scale. Check the 100 mm
+# calibration bar on the printed mat with a ruler before trusting them.
+
+mat_width_mm = 420.0
+mat_height_mm = 297.0
+aruco_dictionary = "DICT_4X4_50"
+marker_size_mm = 18.0
+marker_ids = [0, 1, 2, 3]
+
+card_slot_rows = 3
+card_slot_columns = 5
+# [x, y, width, height] per slot, row-major from the top left. Advisory placement
+# guides only: recognition runs on contours, not on these rectangles.
+card_slots_mm = [
+    [37.0, 7.0, 66.0, 91.0],
+    [107.0, 7.0, 66.0, 91.0],
+    [177.0, 7.0, 66.0, 91.0],
+    [247.0, 7.0, 66.0, 91.0],
+    [317.0, 7.0, 66.0, 91.0],
+    [37.0, 103.0, 66.0, 91.0],
+    [107.0, 103.0, 66.0, 91.0],
+    [177.0, 103.0, 66.0, 91.0],
+    [247.0, 103.0, 66.0, 91.0],
+    [317.0, 103.0, 66.0, 91.0],
+    [37.0, 199.0, 66.0, 91.0],
+    [107.0, 199.0, 66.0, 91.0],
+    [177.0, 199.0, 66.0, 91.0],
+    [247.0, 199.0, 66.0, 91.0],
+    [317.0, 199.0, 66.0, 91.0],
+]
+
+[[marker]]
+id = 0
+position = "top_left"
+corners_mm = [[12.0, 12.0], [30.0, 12.0], [30.0, 30.0], [12.0, 30.0]]
+
+[[marker]]
+id = 1
+position = "top_right"
+corners_mm = [[390.0, 12.0], [408.0, 12.0], [408.0, 30.0], [390.0, 30.0]]
+
+[[marker]]
+id = 2
+position = "bottom_right"
+corners_mm = [[390.0, 267.0], [408.0, 267.0], [408.0, 285.0], [390.0, 285.0]]
+
+[[marker]]
+id = 3
+position = "bottom_left"
+corners_mm = [[12.0, 267.0], [30.0, 267.0], [30.0, 285.0], [12.0, 285.0]]

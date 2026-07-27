@@ -11,14 +11,17 @@ check hardware). Everything else is code.
 
 ## Status
 
-**Current phase:** 0, task 0.1 done.
+**Current phase:** 0, tasks 0.1 and 0.2 done.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
-split, project-root path helper, TOML config loader, ruff and vermin wired up,
-29 tests passing. No card-recognition code yet.
+split, project-root path helper, TOML config loader, ruff and vermin wired up.
+The mat generator produces a print-ready A3 PDF, a preview PNG and the committed
+`configs/mat_geometry.toml`. 80 tests passing, including a round trip that
+renders the mat and has `cv2.aruco` find all four markers at the millimetre
+positions the artifact promises. No card-recognition code yet.
 
-**Next action:** task 0.2, the printable ArUco mat generator. It comes before
-photo capture because the photos need the mat.
+**Next action:** task 0.3, print the mat. Task 0.4 (cube list ingestion) needs
+nothing physical and can run in parallel.
 
 **Blocked on:** nothing.
 
@@ -54,13 +57,27 @@ match is much worse than a rejection, since a rejection can ask a human.
       since pHash is ~15 lines on top of `cv2.dct` and pulling scipy plus
       PyWavelets onto an old ARM board for it is a bad trade. Revisit at 0.6 if
       a reference implementation is wanted for cross-checking.
-- [ ] **0.2 Mat generator.** Script producing a printable A3 landscape mat: four
-      ArUco markers at the corners, known marker IDs and physical size, dark
-      matte field, optional faint card-slot outlines. Emits the marker geometry
-      as a config artifact so the detector and the mat can never disagree.
-      **This must come first, because photos need the mat.**
-- [ ] **0.3 [M] Print the mat** and set up the drafting geometry (robot on the
-      table, or on a box). Confirm the view angle is 45 degrees or steeper.
+- [x] **0.2 Mat generator.** `offline/generate_mat.py`, config-only, driven by
+      `configs/generate_mat.toml`. A3 landscape, `DICT_4X4_50` markers with ids
+      0 to 3 clockwise from the top left, 18mm square, dark matte field, faint
+      5x3 card-slot outlines. Emits `configs/mat_geometry.toml`, which is
+      committed and read by the detector, so the mat and the detector cannot
+      disagree about where the markers are. See
+      [DESIGN.md 4.1](DESIGN.md#41-the-printed-mat-and-its-geometry-artifact).
+
+      Decisions worth knowing, all recorded in DESIGN.md 4.1: the printable
+      output is a **PDF**, not a PNG, because the whole millimetre coordinate
+      system assumes a 100% scale print and no raster format survives a print
+      dialog; it is written by a small hand-rolled vector PDF writer rather than
+      by taking on reportlab. Each marker sits on a **white quiet zone**, without
+      which its black outer ring has nothing to contrast against on a dark field.
+      A **100mm calibration bar** is printed down the left strip so the print
+      scale can actually be checked. The layout **refuses to emit** a mat whose
+      card slots could cover a marker.
+- [ ] **0.3 [M] Print the mat** (`data/mat/draft_mat.pdf`, at 100% scale, not
+      "fit to page", then check the calibration bar with a ruler) and set up the
+      drafting geometry (robot on the table, or on a box). Confirm the view angle
+      is 45 degrees or steeper.
 - [ ] **0.4 Cube list ingestion.** Read a CubeCobra export (CSV or JSON) into a
       list of oracle names, keeping per-card printing IDs when present. Fallback
       path: a plain text list of names resolved against Scryfall.
@@ -96,7 +113,9 @@ match is much worse than a rejection, since a rejection can ask a human.
 - [ ] **0.10 Decision point.** Review accuracy. Settle the open questions in
       [DESIGN.md section 13](DESIGN.md#13-open-questions) that phase 0 can
       answer empirically: headlight on or off, whether the glare sweep is needed
-      at all, inset-crop percentage, hash size, margin threshold.
+      at all, inset-crop percentage, hash size, margin threshold, and whether the
+      mat's dark field is the right background or a mid-tone colour separates
+      black-bordered cards better.
 
 ## Phase 1: recognition on the robot
 

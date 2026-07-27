@@ -158,6 +158,51 @@ Resolution check: A3 at 1080p is ~4.6 px/mm, at 720p ~3 px/mm, putting the art
 box at 240px or 155px wide. Both are far more than a 16x16 pHash needs, so even
 a 720p arm camera is fine.
 
+### 4.1 The printed mat and its geometry artifact
+
+The mat is generated, not drawn by hand, by `offline/generate_mat.py` from
+`configs/generate_mat.toml`. Five choices in it are load-bearing:
+
+- **The printable output is a PDF.** Every millimetre the detector reports comes
+  from the printed marker size, so the sheet has to come out at exactly 100%
+  scale. A raster image carries no physical size that a print dialog respects,
+  and "fit to page" is the default nearly everywhere. A PDF states its page size
+  in points and is honoured by home printers and print shops alike. A PNG is
+  emitted too, but as a preview and as a synthetic detector input, never as the
+  thing to print.
+- **The PDF writer is hand-rolled** (`offline/pdf_canvas.py`), about a hundred
+  lines, rather than a reportlab dependency. The mat is pure vector work, so the
+  needed subset of the format is small, and the exact geometry stays under our
+  control. `pypdf` is a **development-only** dependency used to read the result
+  back in the tests: a format written by hand deserves checking against a real
+  parser rather than against itself.
+- **Every marker is printed on a white quiet zone.** An ArUco marker's outermost
+  ring is black, so on the dark field it would have nothing to contrast against
+  and would not be found at all. This is the one place the dark-field choice
+  actively has to be worked around, and the layout rejects a zero-width quiet
+  zone outright.
+- **A 100mm calibration bar** is printed down the left-hand strip, the only part
+  of the field no card can legitimately land on. Measuring it takes five seconds
+  and is the only thing standing between a silently rescaled print and a constant
+  scale error in every coordinate the system produces.
+- **The geometry artifact is the contract.** `configs/mat_geometry.toml` is
+  generated from the same layout that draws the mat, and is committed. The
+  detector reads it instead of recomputing anything, so mat and detector cannot
+  drift apart. It is deterministic (no timestamps), so a no-op regeneration is
+  not a diff, and a real diff means the physical mat needs reprinting.
+
+The layout **refuses to emit** a mat whose card slots could overlap a marker's
+quiet zone, rather than producing a sheet that looks fine and cannot be located
+once a card is laid down. That constraint is what sets the marker size: markers
+have to be small enough that five 66mm sleeve slots plus their gaps still clear
+the corners on a 420mm sheet.
+
+Marker parameters, all config values rather than constants: `DICT_4X4_50`, ids
+0 to 3 clockwise from the top left, 18mm square. 4x4 is the right dictionary for
+four markers, since the fewest bits means the largest cells and the most robust
+detection at a distance; 18mm is ~82px across at 1080p over an A3 width, or
+~14px per cell, with headroom left at 720p.
+
 ## 5. Sleeves
 
 Cards are in Dragon Shield sleeves. Foils are rare.
@@ -366,6 +411,15 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
 - What Python version does the Jetson repo target? Sets the runtime floor and
   may decide [10.2](#102-which-board-runs-the-recognition).
 - Headlight on or off for the wide shot?
+- **Is a dark field actually the right background?** [4](#4-physical-setup) picks
+  it so card edges pop by contrast, but the contour stage sees a modern card's
+  own black border against it, which is the low-contrast case rather than the
+  high-contrast one. A mid-tone saturated colour would separate cleanly from both
+  black-bordered and white-bordered frames, and would allow segmenting by hue
+  rather than by intensity alone. Heavy near-black ink coverage also tends to
+  print glossy, which works against the "matte" part. It is one config value in
+  `configs/generate_mat.toml` and one reprint, so this is cheap to settle
+  empirically in 0.9 rather than to argue about now.
 - **What OpenCV version do the boards actually have, and does it include
   `cv2.aruco`?** Ubuntu 20.04's `python3-opencv` is 4.2, which predates the
   `cv2.aruco.ArucoDetector` class introduced in 4.7. If the board is on 4.2, the

@@ -13,3 +13,12 @@ Rules:
 - **Flat top-level keys.** Nested tables load fine but get no command line override.
 - A `verbose` integer key is conventional; at 3 or above the loader prints the resolved
   config path and every parameter.
+
+## Generated artifacts
+
+`mat_geometry.toml` is not a script config and is **not edited by hand**. It is written by
+`mtg_cube_draft/offline/generate_mat.py` and describes where the printed mat's ArUco markers
+sit, in millimetres. It lives here rather than under the gitignored `data/` because the
+detector depends on it and it has to be committed: it is the contract that stops the mat and
+the detector disagreeing. Regenerate it by running the mat generator, and reprint the mat
+whenever it changes.
