@@ -30,7 +30,7 @@ submodule.
 ## Development
 
 ```bash
-uv sync --all-extras     # add --native-tls behind a TLS-inspecting network
+uv sync --all-extras     # runtime + offline dependencies
 uv run pytest            # tests
 uv run ruff check .      # lint
 uv run ruff format .     # format

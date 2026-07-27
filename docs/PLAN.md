@@ -22,10 +22,6 @@ photo capture because the photos need the mat.
 
 **Blocked on:** nothing.
 
-**Local note:** this machine's network inspects TLS, so uv needs `--native-tls`
-(`uv sync --all-extras --native-tls`). Setting `UV_NATIVE_TLS=1` once in the
-environment avoids repeating it.
-
 ---
 
 ## Phase 0: viability, PC only
