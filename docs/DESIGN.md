@@ -78,6 +78,29 @@ Three properties of the problem, all of which the design exploits:
   reappear, and no card appears twice within one pack. Both are usable as hard
   filters on the match.
 
+### 2.4 Plan B if pHash fails the phase 0 gate
+
+Not a neural network over 600 classes. The right fallback is a **learned art
+embedding**: a small CNN trained once for generic "is this the same card art",
+producing a vector per card, matched by nearest neighbour exactly like the hash.
+
+The distinction from the rejected option 1 matters. A 600-class classifier is
+cube-specific and needs retraining whenever the list changes. An embedding model
+is **cube-independent**: it is trained once, and adding a card means computing
+one more vector. That preserves the property that made hashing attractive, while
+being far more robust than pHash to glare, perspective, and print variation.
+
+The robot has a **Google Coral USB Accelerator**, currently on the RDK X3. It is
+useless for the pHash pipeline, which has no neural network in it at all, but it
+is exactly the hardware this fallback would want: quantized int8 TFLite
+inference at speeds the RDK X3's CPU could not reach. Treat it as insurance that
+already exists rather than a reason to change the primary plan.
+
+Order of preference if phase 0 disappoints: tune thresholds and lighting first,
+then the OCR close-up fallback ([2.2](#22-why-not-ocr-as-the-primary-recogniser)),
+then keypoint matching (ORB/SIFT), and only then the embedding model. Each step
+is more work than the last.
+
 ## 3. Card variants and proxies
 
 Variants are not a classification problem here, they are just extra rows. About
@@ -236,17 +259,21 @@ Consumed as a **git submodule**, same as `robot_link`, for consistency with the
 existing pattern. New message types (`pack_recognized`, `pick_made`, and so on)
 belong in `robot_link.protocol`, since both computers need them.
 
-### 10.1 Internal split: `build/` vs `runtime/`
+### 10.1 Internal split: `offline/` vs `runtime/`
 
-- **`build/`** runs only on the development PC: Scryfall download, hash database
-  construction, test harness, accuracy reports. Free to use modern Python and
-  whatever dependencies it likes.
+- **`offline/`** runs only on the development PC: Scryfall download, hash
+  database construction, mat generation, test harness, accuracy reports. Free to
+  use modern Python and whatever dependencies it likes.
 - **`runtime/`** runs on the robot: detect, warp, hash, match, draft state,
   pick. Stays lean, conservative syntax, minimal dependencies. Only this half
   becomes a submodule dependency of the robot repos.
 
-This keeps the version floor constraining a small, stable subset rather than
-everything.
+The PC-only half is named `offline/` rather than `build/` because `build/`
+collides with the conventional Python build output directory, which is
+gitignored.
+
+The shared `paths.py` and `config.py` sit at the package root and follow the
+stricter `runtime/` rules, since both halves import them.
 
 ### 10.2 Which board runs the recognition
 
@@ -256,6 +283,20 @@ its frames are **already relayed to the RDK X3** on port 65433 via
 work. Keeping `runtime/` strictly board-agnostic means the decision is a
 one-line import change, to be made later by benchmark and by Python version
 (see below).
+
+Inputs to that decision, none of them yet resolved:
+
+| Factor | Favours |
+|---|---|
+| Camera is physically attached there | Jetson |
+| Faster CPU | Jetson |
+| Python version (Jetson may be stuck on 3.6) | RDK X3 |
+| Coral USB Accelerator is plugged in there | RDK X3, but only if [2.4](#24-plan-b-if-phash-fails-the-phase-0-gate) is ever needed |
+| Frames already arrive over the existing relay | neither, it is free on both |
+
+For the primary pHash pipeline none of this is load-bearing: the work is a few
+milliseconds of DCT per card and either board can do it. Decide by measurement
+in task 1.1, not in advance.
 
 ## 11. Tooling and Python versions
 
@@ -274,12 +315,29 @@ Consequences, all already reflected above:
 - Keep `requires-python = ">=3.12"` in `pyproject.toml`. It describes the dev
   environment, and lowering it would force uv to resolve older wheels on the PC
   for no benefit. The robot never installs this project.
-- Enforce runtime compatibility with a **linter target instead**: ruff
-  `target-version = "py38"` scoped to `runtime/`. That catches modern syntax
-  without crippling PC dependency resolution.
+- Enforce runtime compatibility with **tooling instead of the dependency
+  resolver**, in two layers:
+  - Ruff `target-version = "py38"` as the repo-wide **default**, with
+    `mtg_cube_draft/offline/ruff.toml` lifting it back to `py312`. The
+    constraint is the default rather than the exception on purpose: a new shared
+    module is constrained automatically, and only explicitly PC-only code opts
+    out.
+  - **Vermin** (`vermin mtg_cube_draft`, configured by `vermin.ini`) as the real
+    check, because ruff's target-version guides its lint rules but does not
+    reject newer syntax.
+- **Write 3.8-native annotations** in `runtime/` and in the shared modules:
+  `typing.Dict` / `typing.Optional`, not `dict[...]` / `X | None`, and no
+  `from __future__ import annotations`. This is forced by how vermin behaves:
+  without `eval_annotations` it skips annotations entirely and misses real
+  violations, and with it enabled it does not honour the future import. Choosing
+  the strict setting plus old-style annotations is the only combination with no
+  false negatives, and a checker that can miss things is worse than slightly
+  more verbose typing.
 - **Treat OpenCV as assumed-present at runtime**: declared as a dependency for
   PC development, simply imported on the robot against the system build. Same
-  pattern the existing robot code uses for the hobot libraries.
+  pattern the existing robot code uses for the hobot libraries. Pinned `<5` on
+  the PC, since the boards will be on OpenCV 4.x for their whole life and
+  developing against 5 would mean writing code the target cannot run.
 - Commit `uv.lock`, but understand it is for PC reproducibility only. The robot
   never reads it, so modern pins cannot conflict with the boards' interpreters.
 
@@ -308,6 +366,13 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
 - What Python version does the Jetson repo target? Sets the runtime floor and
   may decide [10.2](#102-which-board-runs-the-recognition).
 - Headlight on or off for the wide shot?
+- **What OpenCV version do the boards actually have, and does it include
+  `cv2.aruco`?** Ubuntu 20.04's `python3-opencv` is 4.2, which predates the
+  `cv2.aruco.ArucoDetector` class introduced in 4.7. If the board is on 4.2, the
+  mat detection needs either the legacy `Dictionary_get` /
+  `DetectorParameters_create` API, a small compat shim, or a newer OpenCV
+  installed from a wheel. Development is on 4.13. Settle this before writing the
+  ArUco code in task 0.8.
 
 ## 14. References
 

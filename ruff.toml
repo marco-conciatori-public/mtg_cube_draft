@@ -1,0 +1,23 @@
+# Default target is py38, the floor for code that runs on the robot.
+#
+# The constraint is deliberately the default rather than the exception: a new
+# shared module is constrained automatically, and only code explicitly marked as
+# development-PC-only opts out. See mtg_cube_draft/offline/ruff.toml for the
+# override, and docs/DESIGN.md section 11 for why.
+target-version = "py38"
+line-length = 110
+
+[lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "W",    # pycodestyle warnings
+    "I",    # import sorting
+    "UP",   # pyupgrade, bounded by target-version
+    "B",    # bugbear
+    "SIM",  # simplify
+    "RUF",  # ruff-specific
+]
+
+[format]
+quote-style = "single"

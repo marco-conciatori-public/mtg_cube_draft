@@ -11,14 +11,20 @@ check hardware). Everything else is code.
 
 ## Status
 
-**Current phase:** 0, not started.
+**Current phase:** 0, task 0.1 done.
 
-**Repo state:** bare uv skeleton (`pyproject.toml` with
-`requires-python = ">=3.12"`, no dependencies, no source yet), plus these docs.
+**Repo state:** package skeleton in place with the `offline/` and `runtime/`
+split, project-root path helper, TOML config loader, ruff and vermin wired up,
+29 tests passing. No card-recognition code yet.
 
-**Next action:** task 0.1, repo skeleton and conventions.
+**Next action:** task 0.2, the printable ArUco mat generator. It comes before
+photo capture because the photos need the mat.
 
 **Blocked on:** nothing.
+
+**Local note:** this machine's network inspects TLS, so uv needs `--native-tls`
+(`uv sync --all-extras --native-tls`). Setting `UV_NATIVE_TLS=1` once in the
+environment avoids repeating it.
 
 ---
 
@@ -36,12 +42,22 @@ match is much worse than a rejection, since a rejection can ask a human.
       a couple of photos. If it works out of the box that is a fast, cheap
       signal that the approach is sound. Do not build on it either way, expect
       bit-rot. Timebox this.
-- [ ] **0.1 Repo skeleton.** Package layout with the `build/` and `runtime/`
-      split. Shared project-root path helper. TOML config loading under
-      `configs/`, with the zero-CLI-arguments rule enforced from the start.
-      Ruff with `target-version = "py38"` scoped to `runtime/`. Add real
-      dependencies to `pyproject.toml` (numpy, opencv-python, imagehash,
-      requests).
+- [x] **0.1 Repo skeleton.** Package layout with the `offline/` and `runtime/`
+      split. Shared project-root path helper (`paths.py`). TOML config loading
+      under `configs/` (`config.py`), with the zero-CLI-arguments rule enforced
+      from the start. Ruff at `py38` repo-wide with a `py312` override for
+      `offline/`, plus vermin as the real compatibility gate. Dependencies split
+      into a runtime set (opencv-contrib-python pinned `<5`, numpy, tomli for old
+      interpreters) and an `offline` extra (requests). 29 tests cover the path
+      helper and the config priority rules.
+
+      Deviations from the original wording, all recorded in DESIGN.md:
+      the PC-only package is `offline/` not `build/` (which collides with the
+      gitignored Python build directory); ruff scoping is inverted so `py38` is
+      the default and `offline/` opts out; `imagehash` was left out for now,
+      since pHash is ~15 lines on top of `cv2.dct` and pulling scipy plus
+      PyWavelets onto an old ARM board for it is a bad trade. Revisit at 0.6 if
+      a reference implementation is wanted for cross-checking.
 - [ ] **0.2 Mat generator.** Script producing a printable A3 landscape mat: four
       ArUco markers at the corners, known marker IDs and physical size, dark
       matte field, optional faint card-slot outlines. Emits the marker geometry
@@ -56,6 +72,15 @@ match is much worse than a rejection, since a rejection can ask a human.
       art per card, download images to a local cache. Respect the rate limit
       (~10 req/s, 50-100ms delay). Cache aggressively, this should be run once
       and then be instant.
+
+      Known gotcha: **Avast intercepts TLS on this machine** and re-signs with
+      its own root CA, which is in the Windows certificate store but not in
+      certifi. `requests` will therefore fail certificate verification. Fix it
+      inside the downloader with the `truststore` package (a few lines, makes
+      Python use the OS trust store) rather than by disabling verification.
+      Avast's own CA is at `C:\ProgramData\Avast Software\Avast\wscert.pem`, but
+      that file holds only its single root, so it is not usable as a bundle on
+      its own.
 - [ ] **0.6 Hash database builder.** Normalize each database image through the
       **same** warp and inset-crop pipeline as captured cards, compute the
       256-bit pHash, write a compact artifact (hashes plus `hash -> oracle name`

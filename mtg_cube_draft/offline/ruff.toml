@@ -1,0 +1,4 @@
+# This folder never runs on the robot, so it is not bound by the py38 floor that the repo
+# root config sets as the default. Everything else is inherited.
+extend = "../../ruff.toml"
+target-version = "py312"
