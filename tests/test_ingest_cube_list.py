@@ -102,14 +102,14 @@ def test_output_folders_are_created_as_needed(parameters, tmp_path):
     assert written['cards'].is_file()
 
 
-def test_relative_output_paths_are_anchored_to_the_project_root(parameters, monkeypatch, tmp_path):
+def test_relative_output_paths_are_anchored_to_the_project_root(parameters, relocate_project_root):
     """A script launched from its own folder must not scatter output next to itself."""
-    monkeypatch.chdir(tmp_path)
+    root = relocate_project_root()
 
-    written = ingest_cube_list.ingest({**parameters, 'cards_output': 'data/cube/from_a_test.json'})
+    written = ingest_cube_list.ingest({**parameters, 'cards_output': 'data/cube/cube_cards.json'})
 
-    assert written['cards'] == paths.from_root('data', 'cube', 'from_a_test.json')
-    written['cards'].unlink()
+    assert written['cards'] == root / 'data' / 'cube' / 'cube_cards.json'
+    assert written['cards'].is_file()
 
 
 def test_rerunning_gives_a_byte_identical_artifact(parameters):

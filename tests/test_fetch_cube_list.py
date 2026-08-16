@@ -147,20 +147,20 @@ def test_a_plain_text_list_cannot_be_downloaded_and_says_so(parameters, download
         fetch_cube_list.fetch({**parameters, 'source_format': 'text'}, session=session)
 
 
-def test_relative_output_paths_are_anchored_to_the_project_root(parameters, download, monkeypatch, tmp_path):
+def test_relative_output_paths_are_anchored_to_the_project_root(parameters, download, relocate_project_root):
     """A script launched from its own folder must not scatter output next to itself."""
     _, session = download
-    monkeypatch.chdir(tmp_path)
+    root = relocate_project_root()
 
     written = fetch_cube_list.fetch(
-        {**parameters, 'export_output': 'data/cube/from_a_test.json'},
+        {**parameters, 'export_output': 'data/cube/modovintage.json'},
         session=session,
         now=lambda: FETCHED_AT,
     )
 
-    assert written['export'] == paths.from_root('data', 'cube', 'from_a_test.json')
-    written['export'].unlink()
-    written['fetch_record'].unlink()
+    assert written['export'] == root / 'data' / 'cube' / 'modovintage.json'
+    assert written['export'].is_file()
+    assert written['fetch_record'].is_file()
 
 
 def test_the_shipped_config_supplies_every_parameter_the_script_reads(shipped_parameters, download, tmp_path):

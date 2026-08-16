@@ -165,14 +165,14 @@ def test_a_missing_catalogue_says_which_script_builds_it(parameters, tmp_path):
 # --- wiring -------------------------------------------------------------------------------
 
 
-def test_relative_output_paths_are_anchored_to_the_project_root(parameters, monkeypatch, tmp_path):
+def test_relative_output_paths_are_anchored_to_the_project_root(parameters, relocate_project_root):
     """A script launched from its own folder must not scatter output next to itself."""
-    monkeypatch.chdir(tmp_path)
+    root = relocate_project_root()
 
-    written = build_hash_database.build({**parameters, 'database_output': 'data/cube/from_a_test.npz'})
+    written = build_hash_database.build({**parameters, 'database_output': 'data/cube/hash_database.npz'})
 
-    assert written['database'] == paths.from_root('data', 'cube', 'from_a_test.npz')
-    written['database'].unlink()
+    assert written['database'] == root / 'data' / 'cube' / 'hash_database.npz'
+    assert written['database'].is_file()
 
 
 def test_the_catalogue_decides_where_the_images_are(parameters, tmp_path):

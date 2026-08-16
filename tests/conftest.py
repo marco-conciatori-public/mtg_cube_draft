@@ -8,6 +8,38 @@ from mtg_cube_draft import config, paths
 
 
 @pytest.fixture
+def relocate_project_root(monkeypatch, tmp_path):
+    """
+    Move the project root to a temporary directory, and the working directory somewhere else.
+
+    For the tests that check a relative config path is resolved against the project root
+    rather than against the working directory. Proving that means letting a script actually
+    write to such a path, and pointed at the real root those writes land inside the
+    repository: ``data/somewhere/mat.pdf`` sat there as a committed-looking artifact of one.
+
+    Relocating the root keeps the write in a temporary directory while still testing the
+    thing that matters. The two directories are deliberately different, so a path resolved
+    against the working directory lands somewhere the assertion will not accept.
+
+    Call it inside the test body rather than depending on it as a fixture, so that any
+    fixture reading the real ``configs/`` has already done so.
+    """
+
+    def relocate():
+        root = tmp_path / 'project_root'
+        working_directory = tmp_path / 'working_directory'
+        for directory in (root, working_directory):
+            directory.mkdir(exist_ok=True)
+
+        monkeypatch.chdir(working_directory)
+        monkeypatch.setattr(paths, 'project_root', lambda: root)
+
+        return root
+
+    return relocate
+
+
+@pytest.fixture
 def card_picture():
     """
     Builds a deterministic, card-shaped test image.

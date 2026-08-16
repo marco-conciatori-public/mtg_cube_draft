@@ -263,20 +263,19 @@ def test_relative_output_paths_are_anchored_to_the_project_root(
     parameters,
     api_session,
     image_session,
-    monkeypatch,
-    tmp_path,
+    relocate_project_root,
 ):
     """A script launched from its own folder must not scatter output next to itself."""
-    monkeypatch.chdir(tmp_path)
+    root = relocate_project_root()
 
     written = run(
-        {**parameters, 'catalogue_output': 'data/cube/from_a_test.json'},
+        {**parameters, 'catalogue_output': 'data/cube/card_images.json'},
         api_session,
         image_session,
     )
 
-    assert written['catalogue'] == paths.from_root('data', 'cube', 'from_a_test.json')
-    written['catalogue'].unlink()
+    assert written['catalogue'] == root / 'data' / 'cube' / 'card_images.json'
+    assert written['catalogue'].is_file()
 
 
 def test_the_api_and_the_image_host_get_their_own_rate_limits(shipped_parameters):

@@ -43,13 +43,14 @@ def test_output_folders_are_created_as_needed(parameters):
     assert written['png'].parent.is_dir()
 
 
-def test_relative_output_paths_are_anchored_to_the_project_root(parameters, monkeypatch, tmp_path):
+def test_relative_output_paths_are_anchored_to_the_project_root(parameters, relocate_project_root):
     """A script launched from its own folder must not scatter output next to itself."""
-    monkeypatch.chdir(tmp_path)
+    root = relocate_project_root()
 
-    written = generate_mat.generate({**parameters, 'pdf_output': 'data/somewhere/mat.pdf'})
+    written = generate_mat.generate({**parameters, 'pdf_output': 'data/mat/draft_mat.pdf'})
 
-    assert written['pdf'] == paths.from_root('data', 'somewhere', 'mat.pdf')
+    assert written['pdf'] == root / 'data' / 'mat' / 'draft_mat.pdf'
+    assert written['pdf'].is_file()
 
 
 def test_regenerating_gives_a_byte_identical_geometry_artifact(parameters):
