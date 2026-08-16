@@ -5,6 +5,171 @@ import pytest
 from mtg_cube_draft import config, paths
 
 
+class FakeResponse:
+    """The slice of a ``requests.Response`` that :mod:`mtg_cube_draft.offline.web` looks at."""
+
+    def __init__(self, status_code=200, json_body=None, text=None, content=b'', headers=None):
+        self.status_code = status_code
+        self.headers = headers or {}
+        self.content = content
+        self._json_body = json_body
+        if text is not None:
+            self.text = text
+        elif json_body is not None:
+            self.text = json.dumps(json_body)
+        else:
+            self.text = content.decode('utf-8', errors='replace')
+
+    def json(self):
+        if self._json_body is None:
+            # Matches requests, which raises rather than returning None for a non-JSON body.
+            raise ValueError('No JSON body.')
+
+        return self._json_body
+
+
+class FakeSession:
+    """
+    A ``requests.Session`` stand-in driven by a handler, so no test touches the network.
+
+    The handler is called as ``handler(url, params)`` and returns a :class:`FakeResponse`, or
+    raises to simulate a connection failure. Every call is recorded on ``requests``, which is
+    what lets a test assert on rate limiting, retries and headers.
+    """
+
+    def __init__(self, handler):
+        self._handler = handler
+        self.requests = []
+
+    def get(self, url, params=None, headers=None, timeout=None):
+        self.requests.append({'url': url, 'params': params, 'headers': headers, 'timeout': timeout})
+
+        return self._handler(url, params)
+
+    @property
+    def urls(self):
+        return [request['url'] for request in self.requests]
+
+
+def scryfall_printing(scryfall_id, name='Giver of Runes', oracle_id='oracle-giver', set_code='mh1'):
+    """A normal single-faced printing, with the image sizes Scryfall really returns."""
+    return {
+        'id': scryfall_id,
+        'oracle_id': oracle_id,
+        'name': name,
+        'set': set_code,
+        'collector_number': '13',
+        'image_uris': {
+            'small': f'https://cards.test/small/{scryfall_id}.jpg',
+            'normal': f'https://cards.test/normal/{scryfall_id}.jpg',
+            'png': f'https://cards.test/png/{scryfall_id}.png',
+        },
+    }
+
+
+@pytest.fixture
+def single_faced_printing():
+    return scryfall_printing(scryfall_id='print-1')
+
+
+@pytest.fixture
+def split_card_printing():
+    """
+    'Life // Death': two faces, but one physical side.
+
+    Scryfall gives this layout a top-level image and per-face entries that carry no images of
+    their own, which is why the top-level image has to win.
+    """
+    return {
+        'id': 'print-split',
+        'oracle_id': 'oracle-life-death',
+        'name': 'Life // Death',
+        'set': 'apc',
+        'collector_number': '130',
+        'layout': 'split',
+        'image_uris': {'normal': 'https://cards.test/normal/print-split.jpg'},
+        'card_faces': [{'name': 'Life'}, {'name': 'Death'}],
+    }
+
+
+@pytest.fixture
+def transforming_printing():
+    """A two-sided card: no top-level image, one image per face, and both are worth having."""
+    return {
+        'id': 'print-dfc',
+        'oracle_id': 'oracle-delver',
+        'name': 'Delver of Secrets // Insectile Aberration',
+        'set': 'isd',
+        'collector_number': '51',
+        'layout': 'transform',
+        'card_faces': [
+            {
+                'name': 'Delver of Secrets',
+                'image_uris': {'normal': 'https://cards.test/normal/print-dfc-front.jpg'},
+            },
+            {
+                'name': 'Insectile Aberration',
+                'image_uris': {'normal': 'https://cards.test/normal/print-dfc-back.jpg'},
+            },
+        ],
+    }
+
+
+@pytest.fixture
+def reversible_printing():
+    """
+    A Secret Lair reversible card: a different card on each side.
+
+    Scryfall gives this layout no top-level oracle id and a doubled-up name, and puts the real
+    identity on each face. Ten of these are in the cube.
+    """
+    return {
+        'id': 'print-reversible',
+        'name': 'Birds of Paradise // Birds of Paradise',
+        'set': 'sld',
+        'collector_number': '1675',
+        'layout': 'reversible_card',
+        'card_faces': [
+            {
+                'name': 'Birds of Paradise',
+                'oracle_id': 'oracle-birds',
+                'image_uris': {'normal': 'https://cards.test/normal/print-reversible-front.jpg'},
+            },
+            {
+                'name': 'Birds of Paradise',
+                'oracle_id': 'oracle-birds',
+                'image_uris': {'normal': 'https://cards.test/normal/print-reversible-back.jpg'},
+            },
+        ],
+    }
+
+
+@pytest.fixture
+def search_response(response_factory):
+    """Builds a Scryfall search reply, optionally paginated."""
+
+    def build(cards, next_page=None):
+        payload = {'object': 'list', 'has_more': next_page is not None, 'data': cards}
+        if next_page is not None:
+            payload['next_page'] = next_page
+
+        return response_factory(json_body=payload)
+
+    return build
+
+
+@pytest.fixture
+def response_factory():
+    """The :class:`FakeResponse` class, for building replies in a handler."""
+    return FakeResponse
+
+
+@pytest.fixture
+def session_factory():
+    """The :class:`FakeSession` class, built around a ``handler(url, params)`` callable."""
+    return FakeSession
+
+
 @pytest.fixture
 def shipped_mat_parameters():
     """
