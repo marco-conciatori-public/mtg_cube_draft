@@ -169,6 +169,38 @@ rerun costs no requests for cards already resolved, and an empty file does not
 count as cached, because an interrupted write is precisely how a card would
 otherwise go missing from the database without anyone noticing.
 
+### 3.3 The normalization contract
+
+A perceptual hash only matches when both sides framed the picture the same way.
+That makes the normalization step a **contract between the database and the
+robot**, not an implementation detail of either, and the design follows from
+treating it as one.
+
+- Normalization lives in `runtime/card_image.py`, **one function in one place**,
+  used by the builder and by the detector. Two functions that merely looked
+  alike would drift, and the symptom would be every card being rejected with no
+  error to explain it.
+- The hash **refuses** an image whose size does not match its `hash_size`
+  instead of quietly resizing it, since a silent resize is exactly how the two
+  sides would come to disagree.
+- The artifact **stores the `hash_size` and `inset_fraction` it was built with**,
+  so the robot can check rather than assume. This is the reason the database is
+  a small container rather than a bare array of hashes.
+
+Stored as a compressed `.npz` rather than JSON: the hashes want to be a
+`(rows, 32)` uint8 matrix anyway, because that is the shape the Hamming search
+runs on, so the robot loads one straight off disk instead of parsing thousands
+of hex strings on a slow ARM core.
+
+**Measured on the real 2083-image database.** Distance from each image to the
+nearest image of a *different* card: minimum 46, 1st percentile 60, median 84
+bits of 256, with no two cards sharing a hash. Distortions of the *same* image
+cost far less: halving the resolution 2 to 4 bits, a brightness shift up to 16, a
+blur 0 to 4. Roughly a 3x margin, and the closest pair in the cube is `Fatal
+Push` against `Mind Stone` at 46 bits. This is evidence that the **database** can
+separate the cube; it is not the phase 0 gate, which is 98% top-1 against real
+photographs, where glare, angle and focus have yet to be paid for.
+
 ## 4. Physical setup
 
 - **Robot on the draft table**, or on a box on the table if the on-table view

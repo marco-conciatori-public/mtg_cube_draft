@@ -1,8 +1,49 @@
 import json
 
+import cv2
+import numpy
 import pytest
 
 from mtg_cube_draft import config, paths
+
+
+@pytest.fixture
+def card_picture():
+    """
+    Builds a deterministic, card-shaped test image.
+
+    Hard-edged colour blocks, not a smooth gradient and not per-pixel noise. The reason is the
+    hash: a smoothly interpolated image has almost no energy above the first few DCT
+    coefficients, so the rest of the 16x16 block hovers around zero and flips sign on the
+    slightest change, which would make this fixture look far less robust than a real card. A
+    blocky image has energy across the spectrum, like the artwork, text and frame of an actual
+    card. Measured on the real Scryfall images, a halved resolution costs 2 to 4 bits of 256
+    and a brightness shift under 16, while two different cards sit ~120 apart.
+    """
+
+    def build(seed, width=488, height=680):
+        generator = numpy.random.RandomState(seed)
+        blocks = generator.randint(0, 256, size=(34, 24, 3)).astype(numpy.uint8)
+
+        return cv2.resize(blocks, (width, height), interpolation=cv2.INTER_NEAREST)
+
+    return build
+
+
+@pytest.fixture
+def written_card_picture(card_picture, tmp_path):
+    """The same, saved to disk as a JPEG, which is what the fetch leaves behind."""
+
+    def build(seed, file_name, folder=None, **kwargs):
+        folder = folder if folder is not None else tmp_path
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / file_name
+        if not cv2.imwrite(str(path), card_picture(seed=seed, **kwargs)):
+            raise OSError(f'Could not write the test image to "{path}".')
+
+        return path
+
+    return build
 
 
 class FakeResponse:

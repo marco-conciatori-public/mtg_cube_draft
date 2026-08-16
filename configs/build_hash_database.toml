@@ -1,0 +1,56 @@
+# Hash database build, read by mtg_cube_draft/offline/build_hash_database.py.
+#
+# The script has no command line interface: run it from the IDE with no arguments.
+#
+# Run it after fetch_card_images.py, and again whenever the cube list changes. It takes
+# seconds, which is the point: a database that is slow to rebuild is one that gets drafted
+# without being rebuilt.
+
+verbose = 1
+
+# --- input -------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory.
+catalogue_input = "data/cube/card_images.json"
+# Only a fallback: the catalogue records the folder the fetch actually wrote to, and that
+# wins. Two copies of the same setting would otherwise be free to disagree.
+image_folder = "data/card_images"
+
+# --- normalization, shared with the robot ------------------------------------------------
+# THESE TWO ARE THE CONTRACT. The robot normalizes captured cards with the same values, and a
+# database built with different ones produces hashes that never match anything. Both are
+# stored inside the artifact so the robot can check rather than assume.
+#
+# Neither is settled. Task 0.10 tunes them against real photos, which is exactly why they live
+# here rather than in the code.
+
+# 16 gives a 16x16 block of DCT coefficients, so a 256-bit hash. Larger keeps more detail and
+# is less tolerant of the differences between a scan and a photograph; smaller is the reverse.
+hash_size = 16
+
+# Fraction cropped off each edge before hashing. It exists because the contour detector finds
+# the sleeve, not the card: a ~66x91mm sleeve around a ~63x88mm card leaves the card content
+# inset by ~1.5mm per edge. Cropping also discards the card's own black border, which differs
+# between old and modern frames. See DESIGN.md section 5.
+inset_fraction = 0.04
+
+# --- diagnostics -------------------------------------------------------------------------
+# Measure how far each image is from the nearest image of a DIFFERENT card. This is the number
+# that says whether pHash can tell this cube apart at all, and it feeds the 0.10 threshold
+# decision. It is an all-pairs comparison, so it is the slow part of an otherwise quick build:
+# turn it off if a rebuild needs to be instant.
+report_separation = true
+
+# Cap on images hashed, 0 for no cap. For trying the pipeline out on a slice of the cube.
+maximum_images = 0
+
+# Print a line every N images. 0 turns progress off.
+progress_every = 250
+
+# With false, an image that cannot be read or hashed stops the run after the database has been
+# written. A card missing from the database is a card the robot can never recognise.
+allow_missing_images = false
+
+# --- output ------------------------------------------------------------------------------
+# Compressed npz holding the packed hashes, the card identity of each row, and the two
+# normalization values above. Read by the robot.
+database_output = "data/cube/hash_database.npz"

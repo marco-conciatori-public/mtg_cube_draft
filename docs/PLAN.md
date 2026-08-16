@@ -11,7 +11,7 @@ check hardware). Everything else is code.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1, 0.2, 0.4 and 0.5 done.
+**Current phase:** 0, tasks 0.1, 0.2, 0.4, 0.5 and 0.6 done.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
@@ -19,24 +19,26 @@ The mat generator produces a print-ready A3 PDF, a preview PNG and the committed
 `configs/mat_geometry.toml`. The card database pipeline runs end to end:
 CubeCobra export downloaded, normalized into `data/cube/cube_cards.json` (540
 cards, every one with a Scryfall oracle id), and every distinct art fetched into
-`data/card_images/` with `data/cube/card_images.json` cataloguing it. 176 tests
-passing, including a round trip that renders the mat and has `cv2.aruco` find all
-four markers at the millimetre positions the artifact promises. No
-card-recognition code yet.
+`data/card_images/` with `data/cube/card_images.json` cataloguing it. That builds
+into `data/cube/hash_database.npz`, 2083 pHashes of 540 cards, in 15 seconds. 236
+tests passing, including a round trip that renders the mat and has `cv2.aruco`
+find all four markers at the millimetre positions the artifact promises. Nothing
+yet reads a photograph: the detector is 0.8.
 
 **The cube** is the MTGO Vintage Cube, <https://cubecobra.com/cube/list/modovintage>.
 It rotates: 123 of its 540 cards changed between December 2024 and August 2026,
 so all three fetch scripts get rerun before a draft and the hash database
 rebuilt.
 
-**Next action:** task 0.6, the hash database builder, which now has images to
-build from. It shares its warp and inset-crop pipeline with 0.8, so the
-normalization code belongs to both and its tunables (inset percentage, hash size)
-stay config values until 0.10 settles them from real photos. Task 0.3 (print the
-mat) needs Marco and can run in parallel; it is the long pole, since 0.7 and then
-0.9 depend on it.
+**Next action:** **task 0.3, print the mat, and it is now the only thing holding
+phase 0 up.** Everything buildable without hardware is built: 0.8's detector can
+be written, but it cannot be judged without 0.7's photographs, and those need the
+printed mat. 0.8 also already has half its work done, since the normalization and
+hashing it needs are in `runtime/` from 0.6; what remains there is the geometry,
+ArUco to homography to contours to quads to warp.
 
-**Blocked on:** nothing.
+**Blocked on:** nothing, but see above: 0.7 and 0.9 wait on 0.3, which is
+Marco's.
 
 ---
 
@@ -185,10 +187,48 @@ match is much worse than a rejection, since a rejection can ask a human.
       `Troll of Khazad-dum`) landed on disk stripped of their accents, where a
       later lookup by name no longer finds them. Images here are named by
       Scryfall id, and the card name only ever appears inside the catalogue.
-- [ ] **0.6 Hash database builder.** Normalize each database image through the
-      **same** warp and inset-crop pipeline as captured cards, compute the
-      256-bit pHash, write a compact artifact (hashes plus `hash -> oracle name`
-      mapping). Must be regenerable in seconds when the cube list changes.
+- [x] **0.6 Hash database builder.** Three new **runtime** modules, because all
+      of this also runs on the robot: `runtime/card_image.py` (the shared
+      normalization), `runtime/perceptual_hash.py` (pHash on `cv2.dct`, plus
+      Hamming), and `runtime/hash_database.py` (the artifact and its format).
+      `offline/build_hash_database.py` drives them from
+      `configs/build_hash_database.toml`.
+
+      Built from the real 2083 images: **2083 rows of 540 cards in 14.8s**, a
+      152 kB `.npz` that loads in 31ms, no hash shared by two different cards.
+
+      The task's "same pipeline both sides" is the whole point, so it is enforced
+      rather than hoped for. Normalization is **one function in one place**, the
+      hash refuses an image that is not the size its `hash_size` implies rather
+      than quietly resizing it, and the **artifact stores the `hash_size` and
+      `inset_fraction` it was built with** so 0.8 can call
+      `normalization_matches` instead of assuming. A database and a robot that
+      disagree here would reject every card with nothing anywhere to say why.
+
+      Deviations and decisions worth knowing:
+
+      - The artifact is a compressed **`.npz`, not JSON**. The hashes want to be
+        a `(rows, 32)` uint8 matrix anyway, since that is the shape the Hamming
+        search runs on, so the robot loads one off disk instead of parsing
+        thousands of hex strings on a slow ARM core.
+      - It also reports **separation**: the distance from each image to the
+        nearest image of a *different* card. That number, not the build, is what
+        says whether the approach works, and it is the direct input to 0.10.
+      - No warp here. The task says "warp and inset-crop pipeline", but a
+        database image is already flat and front-on; the perspective warp only
+        applies to a captured quad and belongs to 0.8. What has to be shared is
+        the **inset crop and hash**, and that is what `card_image` holds.
+      - `hash_size` and `inset_fraction` stay config values. 0.10 settles them,
+        so neither is written into the code.
+
+      **Measured on the real database, and this is the phase 0 signal so far:**
+      separation is **min 46, 1st percentile 60, median 84** bits of 256, while
+      distortions of the *same* image cost far less: halving the resolution 2 to
+      4 bits, a brightness shift up to 16, a blur 0 to 4. So the margin is
+      roughly 3x, on database images. The closest pair in the whole cube is
+      `Fatal Push` against `Mind Stone` at 46 bits. **None of this is the gate**,
+      which is 98% top-1 on real photographs of sleeved cards: this only says the
+      database can tell the cube apart before glare, angle and focus are added.
 - [ ] **0.7 [M] Capture ~20 photos** of real packs laid out on the mat, varying
       pack size (15 down to a few), lighting, and headlight on/off. Arm camera
       preferred since that is the deployment condition, but a phone is fine to

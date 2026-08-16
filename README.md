@@ -51,9 +51,10 @@ The cube is the [MTGO Vintage Cube](https://cubecobra.com/cube/list/modovintage)
 scripts turn it into a local image cache, in this order:
 
 ```bash
-uv run python mtg_cube_draft/offline/fetch_cube_list.py     # download the export from CubeCobra
-uv run python mtg_cube_draft/offline/ingest_cube_list.py    # normalize it into cube_cards.json
-uv run python mtg_cube_draft/offline/fetch_card_images.py   # every art of every card, from Scryfall
+uv run python mtg_cube_draft/offline/fetch_cube_list.py      # download the export from CubeCobra
+uv run python mtg_cube_draft/offline/ingest_cube_list.py     # normalize it into cube_cards.json
+uv run python mtg_cube_draft/offline/fetch_card_images.py    # every art of every card, from Scryfall
+uv run python mtg_cube_draft/offline/build_hash_database.py  # hash them into the lookup table
 ```
 
 | Writes | What it is |
@@ -62,6 +63,7 @@ uv run python mtg_cube_draft/offline/fetch_card_images.py   # every art of every
 | `data/cube/cube_cards.json` | the normalized card list, one entry per cube card with its Scryfall ids |
 | `data/card_images/` | one image per art, named by Scryfall id |
 | `data/cube/card_images.json` | the catalogue: every image with the card it belongs to |
+| `data/cube/hash_database.npz` | the 256-bit pHash of every image, with the card it belongs to |
 
 The JSON export is preferred over the CSV because it carries a Scryfall oracle id per card, so
 nothing is ever looked up by name.
@@ -71,7 +73,13 @@ after that is seconds: resolved cards come from the catalogue and images already
 skipped, so an interrupted run resumes where it stopped.
 
 **The cube list rotates.** 123 of its 540 cards changed between December 2024 and August 2026,
-so rerun all three before a draft, and rebuild the hash database after.
+so rerun all four before a draft. The last step takes ~15 seconds for 2083 images.
+
+The hash database stores the `hash_size` and `inset_fraction` it was built with, because the
+robot has to normalize captured cards **exactly** the same way
+(`mtg_cube_draft/runtime/card_image.py`). A database and a robot that disagree about either
+would reject every card, with nothing anywhere to say why, so the robot checks rather than
+assumes.
 
 ## Development
 
