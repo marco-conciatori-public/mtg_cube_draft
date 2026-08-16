@@ -11,25 +11,30 @@ check hardware). Everything else is code.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1, 0.2 and 0.4 done.
+**Current phase:** 0, tasks 0.1, 0.2, 0.4 and 0.5 done.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
 The mat generator produces a print-ready A3 PDF, a preview PNG and the committed
-`configs/mat_geometry.toml`. Cube list ingestion reads the CubeCobra export into
-`data/cube/cube_cards.json`, currently 540 cards, every one of them carrying a
-Scryfall oracle id. 118 tests passing, including a round trip that renders the
-mat and has `cv2.aruco` find all four markers at the millimetre positions the
-artifact promises. No card-recognition code yet.
+`configs/mat_geometry.toml`. The card database pipeline runs end to end:
+CubeCobra export downloaded, normalized into `data/cube/cube_cards.json` (540
+cards, every one with a Scryfall oracle id), and every distinct art fetched into
+`data/card_images/` with `data/cube/card_images.json` cataloguing it. 176 tests
+passing, including a round trip that renders the mat and has `cv2.aruco` find all
+four markers at the millimetre positions the artifact promises. No
+card-recognition code yet.
 
 **The cube** is the MTGO Vintage Cube, <https://cubecobra.com/cube/list/modovintage>.
 It rotates: 123 of its 540 cards changed between December 2024 and August 2026,
-so the export gets refreshed before a draft and the hash database rebuilt.
+so all three fetch scripts get rerun before a draft and the hash database
+rebuilt.
 
-**Next action:** task 0.5, which is now unblocked and has an oracle id for every
-card. It also picked up the CubeCobra fetcher, so that refreshing the rotating
-list stops being a manual step. Task 0.3 (print the mat) needs Marco and can run
-in parallel; it is the long pole, since 0.7 and then 0.9 depend on it.
+**Next action:** task 0.6, the hash database builder, which now has images to
+build from. It shares its warp and inset-crop pipeline with 0.8, so the
+normalization code belongs to both and its tunables (inset percentage, hash size)
+stay config values until 0.10 settles them from real photos. Task 0.3 (print the
+mat) needs Marco and can run in parallel; it is the long pole, since 0.7 and then
+0.9 depend on it.
 
 **Blocked on:** nothing.
 
@@ -106,52 +111,80 @@ match is much worse than a rejection, since a rejection can ask a human.
       neither is ever passed in a pack. An `expected_card_count` guard refuses to
       write an artifact of the wrong size, which is how reading the wrong file or
       the wrong board gets caught here rather than at the hash database.
-- [ ] **0.5 Scryfall fetch, plus the CubeCobra fetcher.** Resolve names to oracle
-      IDs, fetch every distinct art per card, download images to a local cache.
-      Respect the rate limit (~10 req/s, 50-100ms delay). Cache aggressively,
-      this should be run once and then be instant.
+- [x] **0.5 Scryfall fetch, plus the CubeCobra fetcher.** Three pieces, all
+      config-only: `offline/fetch_cube_list.py` downloads the export from
+      CubeCobra, `offline/scryfall.py` turns a cube card into its images, and
+      `offline/fetch_card_images.py` runs the fetch and writes the catalogue.
+      `offline/web.py` under all of them is the rate limited, retrying GET both
+      hosts need. The chain is **fetch, ingest (0.4), fetch images**.
 
-      The name-to-oracle-id step is mostly moot after 0.4: the CubeCobra JSON
-      export supplies an oracle id for all 540 cards, so this is a `unique=art`
-      search per oracle id. Keep the name path working for the plain text
-      fallback, which is the only source that arrives without ids.
+      The name-to-oracle-id step turned out to be moot: the CubeCobra JSON export
+      supplies an oracle id for all 540 cards, so the normal path is one
+      `unique=art` search per oracle id. The name path is kept for the plain text
+      fallback, with a third fallback to set plus collector number when a name
+      finds nothing.
 
-      **The CubeCobra fetcher** closes the last manual step in the pipeline. The
-      export currently gets into `data/cube/` by hand, and since the cube rotates
-      that is the step most likely to be skipped before a draft, which is exactly
-      the failure the whole hash database rests on. A new config-only
-      `offline/fetch_cube_list.py` plus `configs/fetch_cube_list.toml` downloads
-      it, giving the chain **fetch, then ingest (0.4), then Scryfall (0.5)**.
+      Two artifacts, so that 0.6 never has to infer a card from a file name:
+      `data/card_images/` holds one image per art **named by Scryfall id**, and
+      `data/cube/card_images.json` lists every image with the card it belongs to.
+      Provenance runs the whole length of the chain: the fetcher records the URL,
+      the time and a digest of the bytes, ingestion recomputes the digest from
+      what it actually read, and the catalogue carries it forward. A rotating
+      cube makes "was this database built from the list on the table" a routine
+      question.
 
-      - Endpoints, both confirmed working, with the cube short id
-        (`modovintage`) as a config key rather than a hardcoded URL:
-        `https://cubecobra.com/cube/api/cubeJSON/<id>` for the preferred JSON,
-        and `https://cubecobra.com/cube/download/csv/<id>` for the CSV.
-      - It stays a **separate script** from `ingest_cube_list.py`. Ingestion is
-        deliberately offline and testable from a string (see 0.4), and folding a
-        download into it would cost exactly that.
-      - Record the **fetch date and a digest of the downloaded bytes**, and carry
-        both into `cube_cards.json`. The artifact currently records only the
-        source path, which cannot answer "was the database built from the list
-        that is on the table". A rotating list makes that question routine.
-      - Never overwrite an existing export with a failed or empty download. Write
-        to a temporary file and move it into place only on success, since a
-        half-written export that still parses is the bad case.
-      - CubeCobra served every request fine with a custom `User-Agent`, so send
-        one. Whether it also rejects the library default, the way Scryfall does,
-        was not tested.
+      **Run once, then instant**, as the task asked, and resumable with it. A
+      rerun costs no requests at all: resolved cards come from the catalogue and
+      images already on disk are skipped. An empty file does not count as cached,
+      since an interrupted write is exactly how a card would go silently missing.
+
+      Deviations and decisions worth knowing:
+
+      - The API and the image CDN are **different hosts and get their own rate
+        limiters** (100 ms and 50 ms), since one shared limiter would make each
+        wait for the other for no reason.
+      - A failed run **writes everything that worked and then raises**, rather
+        than either crashing early or reporting success. A card missing from the
+        database is a card the robot can never recognise, so it cannot pass
+        quietly, but the work already done should not be thrown away either.
+      - Retries cover 429 and 5xx and connection failures, with exponential
+        backoff and a capped `Retry-After`. A 404 is a result, not a failure, and
+        a 400 is never retried.
+      - `image_size` defaults to `normal` (488x680). The hash runs on a 16x16
+        DCT, so anything larger is bandwidth spent on detail that is about to be
+        discarded, and `small` is soft enough that its artefacts could plausibly
+        reach the hash. Changing it invalidates the cached catalogue, since the
+        size is part of every image URL.
+      - CubeCobra served every request fine with a custom `User-Agent`. Whether
+        it also rejects the library default, the way Scryfall does, was not
+        tested.
+
+      Two things the real 540-card run turned up that no fixture would have:
+
+      - **Scryfall throttles below its own documented rate.** The docs ask for 50
+        to 100ms between requests; 100ms sustained over hundreds of requests gets
+        429ed, with a `Retry-After` of 3 to 8 seconds. Since any fixed guess can
+        be wrong, `web.py` halves its rate permanently on each 429 (up to a 2s
+        ceiling) rather than backing off only for the retry, so one 429 protects
+        the rest of the run instead of every request paying the same penalty.
+        The default delay is also 0.2s, not the documented floor.
+      - **Reversible cards carry no top-level oracle id.** Ten cube cards have
+        Secret Lair reversible printings (`Birds of Paradise // Birds of
+        Paradise`), where Scryfall puts the identity on each face instead. Those
+        20 images arrived unattributable until the face fallback was added. A
+        transforming card is untouched by it, since its faces carry no oracle id
+        and either side should still announce the whole card's name.
 
       Known gotcha: Scryfall **rejects the default `python-requests` User-Agent**
-      with a 400 (`subcode: generic_user_agent`). The downloader has to send a
-      custom `User-Agent` naming this application, plus an explicit `Accept`
-      header, on every request including the image CDN.
+      with a 400 (`subcode: generic_user_agent`). Both fetches send a custom one.
 
       Second gotcha, learned from the earlier `mtg_cube_recognition` project:
       **do not key the image cache on the card name.** That run silently lost
       `Life // Death`, because `/` is not legal in a Windows filename, and three
       accented names (`Lorien Revealed`, `Palantir of Orthanc`,
       `Troll of Khazad-dum`) landed on disk stripped of their accents, where a
-      later lookup by name no longer finds them. Key on the Scryfall id.
+      later lookup by name no longer finds them. Images here are named by
+      Scryfall id, and the card name only ever appears inside the catalogue.
 - [ ] **0.6 Hash database builder.** Normalize each database image through the
       **same** warp and inset-crop pipeline as captured cards, compute the
       256-bit pHash, write a compact artifact (hashes plus `hash -> oracle name`

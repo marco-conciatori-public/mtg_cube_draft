@@ -45,21 +45,33 @@ the left edge with a ruler.** Every millimetre the robot later reports is derive
 printed marker size, so a silently rescaled print is a constant error in everything
 downstream with nothing to reveal it.
 
-## The cube list
+## The card database
 
-The cube is the [MTGO Vintage Cube](https://cubecobra.com/cube/list/modovintage). Save an
-export into `data/cube/`, then:
+The cube is the [MTGO Vintage Cube](https://cubecobra.com/cube/list/modovintage). Three
+scripts turn it into a local image cache, in this order:
 
 ```bash
-uv run python mtg_cube_draft/offline/ingest_cube_list.py   # or just press Run in the IDE
+uv run python mtg_cube_draft/offline/fetch_cube_list.py     # download the export from CubeCobra
+uv run python mtg_cube_draft/offline/ingest_cube_list.py    # normalize it into cube_cards.json
+uv run python mtg_cube_draft/offline/fetch_card_images.py   # every art of every card, from Scryfall
 ```
 
-Writes `data/cube/cube_cards.json`, the normalized card list every later step reads. The
-JSON export (`https://cubecobra.com/cube/api/cubeJSON/modovintage`) is preferred over the CSV
-because it carries a Scryfall oracle id per card, so nothing has to be looked up by name.
+| Writes | What it is |
+|---|---|
+| `data/cube/modovintage.json` | the raw CubeCobra export, plus a `.fetch.json` record of URL, time and digest |
+| `data/cube/cube_cards.json` | the normalized card list, one entry per cube card with its Scryfall ids |
+| `data/card_images/` | one image per art, named by Scryfall id |
+| `data/cube/card_images.json` | the catalogue: every image with the card it belongs to |
 
-**That list rotates.** 123 of its 540 cards changed between December 2024 and August 2026, so
-refresh the export and rebuild the hash database before a draft.
+The JSON export is preferred over the CSV because it carries a Scryfall oracle id per card, so
+nothing is ever looked up by name.
+
+**The first image fetch takes a few minutes and a couple of hundred megabytes.** Every run
+after that is seconds: resolved cards come from the catalogue and images already on disk are
+skipped, so an interrupted run resumes where it stopped.
+
+**The cube list rotates.** 123 of its 540 cards changed between December 2024 and August 2026,
+so rerun all three before a draft, and rebuild the hash database after.
 
 ## Development
 

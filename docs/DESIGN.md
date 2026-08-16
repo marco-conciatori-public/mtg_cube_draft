@@ -133,6 +133,42 @@ art, validates the whole database in advance, captures the cards as they
 actually look in these sleeves under this lighting, and doubles as a full
 end-to-end system test.
 
+### 3.2 Building the database: four steps, not one
+
+Getting from "a cube exists on CubeCobra" to "a folder of card images" is one
+command in principle. It is four scripts here, and the seams are deliberate.
+
+**Download, ingest, and fetch are separate** because only the first and last
+need a network. Ingestion parses an export into the normalized card list, and
+keeping it offline is what makes it instant, reproducible, and testable from a
+string rather than from a fixture server. The moment a download is folded into
+it, every test of the parser needs a network or a mock of one.
+
+**Provenance is carried, not assumed.** The cube list rotates: 123 of the MTGO
+Vintage Cube's 540 cards changed between December 2024 and August 2026. A hash
+database built from a stale list does not fail loudly, it confidently matches a
+card that is no longer in the cube, which is the worst failure mode available
+here ([2](#2-recognition-approach) is built around wrong matches being worse
+than rejections). So the fetcher records the URL, the time and a digest of the
+bytes; ingestion recomputes the digest from what it actually read, rather than
+trusting the record, so a hand-edited export still shows up; and the image
+catalogue carries all of it forward. "Was this database built from the list on
+the table" is then answerable at any point in the chain.
+
+**Images are named by Scryfall id, never by card name.** The earlier
+`mtg_cube_recognition` project keyed its cache on the name and silently lost
+`Life // Death` to the Windows filename rules, while three accented names
+reached disk with their accents stripped, where a later lookup by name no
+longer found them. The name lives in the catalogue, which is also what spares
+the hash builder from inferring a card from a file name.
+
+**The fetch is resumable rather than transactional.** It is thousands of
+requests over several minutes, so a failure part way through is normal, not
+exceptional. Everything that worked is written before anything is raised, a
+rerun costs no requests for cards already resolved, and an empty file does not
+count as cached, because an interrupted write is precisely how a card would
+otherwise go missing from the database without anyone noticing.
+
 ## 4. Physical setup
 
 - **Robot on the draft table**, or on a box on the table if the on-table view
