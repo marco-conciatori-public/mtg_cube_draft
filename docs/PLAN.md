@@ -11,17 +11,24 @@ check hardware). Everything else is code.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1 and 0.2 done.
+**Current phase:** 0, tasks 0.1, 0.2 and 0.4 done.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
 The mat generator produces a print-ready A3 PDF, a preview PNG and the committed
-`configs/mat_geometry.toml`. 80 tests passing, including a round trip that
-renders the mat and has `cv2.aruco` find all four markers at the millimetre
-positions the artifact promises. No card-recognition code yet.
+`configs/mat_geometry.toml`. Cube list ingestion reads the CubeCobra export into
+`data/cube/cube_cards.json`, currently 540 cards, every one of them carrying a
+Scryfall oracle id. 118 tests passing, including a round trip that renders the
+mat and has `cv2.aruco` find all four markers at the millimetre positions the
+artifact promises. No card-recognition code yet.
 
-**Next action:** task 0.3, print the mat. Task 0.4 (cube list ingestion) needs
-nothing physical and can run in parallel.
+**The cube** is the MTGO Vintage Cube, <https://cubecobra.com/cube/list/modovintage>.
+It rotates: 123 of its 540 cards changed between December 2024 and August 2026,
+so the export gets refreshed before a draft and the hash database rebuilt.
+
+**Next action:** task 0.5, the Scryfall fetch, which is now unblocked and has an
+oracle id for every card. Task 0.3 (print the mat) needs Marco and can run in
+parallel; it is the long pole, since 0.7 and then 0.9 depend on it.
 
 **Blocked on:** nothing.
 
@@ -78,22 +85,47 @@ match is much worse than a rejection, since a rejection can ask a human.
       "fit to page", then check the calibration bar with a ruler) and set up the
       drafting geometry (robot on the table, or on a box). Confirm the view angle
       is 45 degrees or steeper.
-- [ ] **0.4 Cube list ingestion.** Read a CubeCobra export (CSV or JSON) into a
-      list of oracle names, keeping per-card printing IDs when present. Fallback
-      path: a plain text list of names resolved against Scryfall.
+- [x] **0.4 Cube list ingestion.** `offline/cube_list.py` parses the three shapes
+      the cube can arrive in, and `offline/ingest_cube_list.py`, config-only and
+      driven by `configs/ingest_cube_list.toml`, writes the normalized
+      `data/cube/cube_cards.json` that 0.5 reads. Columns are matched by name,
+      because the CubeCobra CSV export gained `board`, `Custom`, `Voucher` and
+      `Artist` columns between December 2024 and now.
+
+      Better than the task assumed: the **CubeCobra JSON export already carries
+      Scryfall's `oracle_id`** (and `scryfall_id`) for every card, so the cube
+      needs no name resolution at all. All 540 cards come through identified.
+      The CSV has no ids but does have `Set` plus `Collector Number`, which name
+      a printing exactly. Only the plain text fallback leaves names to resolve.
+
+      Deviations from the original wording: ingestion **never touches the
+      network**, so the text fallback yields bare names and hands resolution to
+      0.5, which keeps the whole step instant and testable from a string. The
+      maybeboard and CubeCobra's basic lands are dropped by default, since
+      neither is ever passed in a pack. An `expected_card_count` guard refuses to
+      write an artifact of the wrong size, which is how reading the wrong file or
+      the wrong board gets caught here rather than at the hash database.
 - [ ] **0.5 Scryfall fetch.** Resolve names to oracle IDs, fetch every distinct
       art per card, download images to a local cache. Respect the rate limit
       (~10 req/s, 50-100ms delay). Cache aggressively, this should be run once
       and then be instant.
 
-      Known gotcha: **Avast intercepts TLS on this machine** and re-signs with
-      its own root CA, which is in the Windows certificate store but not in
-      certifi. `requests` will therefore fail certificate verification. Fix it
-      inside the downloader with the `truststore` package (a few lines, makes
-      Python use the OS trust store) rather than by disabling verification.
-      Avast's own CA is at `C:\ProgramData\Avast Software\Avast\wscert.pem`, but
-      that file holds only its single root, so it is not usable as a bundle on
-      its own.
+      The name-to-oracle-id step is mostly moot after 0.4: the CubeCobra JSON
+      export supplies an oracle id for all 540 cards, so this is a `unique=art`
+      search per oracle id. Keep the name path working for the plain text
+      fallback, which is the only source that arrives without ids.
+
+      Known gotcha: Scryfall **rejects the default `python-requests` User-Agent**
+      with a 400 (`subcode: generic_user_agent`). The downloader has to send a
+      custom `User-Agent` naming this application, plus an explicit `Accept`
+      header, on every request including the image CDN.
+
+      Second gotcha, learned from the earlier `mtg_cube_recognition` project:
+      **do not key the image cache on the card name.** That run silently lost
+      `Life // Death`, because `/` is not legal in a Windows filename, and three
+      accented names (`Lorien Revealed`, `Palantir of Orthanc`,
+      `Troll of Khazad-dum`) landed on disk stripped of their accents, where a
+      later lookup by name no longer finds them. Key on the Scryfall id.
 - [ ] **0.6 Hash database builder.** Normalize each database image through the
       **same** warp and inset-crop pipeline as captured cards, compute the
       256-bit pHash, write a compact artifact (hashes plus `hash -> oracle name`

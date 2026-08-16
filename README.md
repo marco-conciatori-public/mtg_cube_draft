@@ -45,6 +45,22 @@ the left edge with a ruler.** Every millimetre the robot later reports is derive
 printed marker size, so a silently rescaled print is a constant error in everything
 downstream with nothing to reveal it.
 
+## The cube list
+
+The cube is the [MTGO Vintage Cube](https://cubecobra.com/cube/list/modovintage). Save an
+export into `data/cube/`, then:
+
+```bash
+uv run python mtg_cube_draft/offline/ingest_cube_list.py   # or just press Run in the IDE
+```
+
+Writes `data/cube/cube_cards.json`, the normalized card list every later step reads. The
+JSON export (`https://cubecobra.com/cube/api/cubeJSON/modovintage`) is preferred over the CSV
+because it carries a Scryfall oracle id per card, so nothing has to be looked up by name.
+
+**That list rotates.** 123 of its 540 cards changed between December 2024 and August 2026, so
+refresh the export and rebuild the hash database before a draft.
+
 ## Development
 
 ```bash

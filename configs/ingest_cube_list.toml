@@ -1,0 +1,42 @@
+# Cube list ingestion, read by mtg_cube_draft/offline/ingest_cube_list.py.
+#
+# The script has no command line interface: run it from the IDE with no arguments and it
+# takes everything from here.
+#
+# The cube is the MTGO Vintage Cube on CubeCobra, https://cubecobra.com/cube/list/modovintage.
+# Refresh the export before a draft, because that list rotates: 123 of its 540 cards changed
+# between December 2024 and August 2026, so a stale list means a hash database that cannot
+# match a quarter of the cards on the table.
+#
+#   JSON (preferred): https://cubecobra.com/cube/api/cubeJSON/modovintage
+#   CSV:              https://cubecobra.com/cube/download/csv/modovintage
+
+verbose = 1
+
+# --- input -------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory.
+#
+# The JSON export is preferred over the CSV because its entries already carry Scryfall's
+# oracle id, so the fetch in 0.5 never has to resolve a card by name. The CSV only has set
+# plus collector number, which is still exact, and a plain text list has neither.
+cube_list_input = "data/cube/modovintage.json"
+# "auto" picks a parser by file suffix and falls back to sniffing the content. Force it with
+# "json", "csv" or "text" when a file is saved under a misleading extension.
+source_format = "auto"
+
+# Cards parked on the maybeboard are not in the cube, so they are not in a pack either.
+include_maybeboard = false
+# CubeCobra stores the basic lands alongside the cube. They are never passed in a pack, and a
+# basic in the hash database is only an opportunity to mismatch.
+include_basics = false
+
+# --- checks ------------------------------------------------------------------------------
+# Refuse to write an artifact whose card count is not this, which catches reading the wrong
+# file or the wrong board far more cheaply than noticing it at the printer. Set to 0 to
+# disable the check; raise or lower it when the cube genuinely changes size.
+expected_card_count = 540
+
+# --- output ------------------------------------------------------------------------------
+# The normalized card list, read by the Scryfall fetch (0.5). Gitignored and regenerable:
+# rerun this script whenever the export is refreshed.
+cards_output = "data/cube/cube_cards.json"

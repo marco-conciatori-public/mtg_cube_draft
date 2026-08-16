@@ -404,8 +404,18 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
 
 ## 13. Open questions
 
-- Is the cube list actually on CubeCobra, and does it export with per-card
-  printing IDs?
+- ~~Is the cube list actually on CubeCobra, and does it export with per-card
+  printing IDs?~~ **Answered by 0.4.** It is the MTGO Vintage Cube,
+  <https://cubecobra.com/cube/list/modovintage>, and the JSON export goes further
+  than printing IDs: each entry carries Scryfall's `oracle_id` and `scryfall_id`
+  outright, so no card is ever resolved by name. The CSV export has no ids but
+  does carry `Set` plus `Collector Number`. Two consequences. First, the default
+  in [3](#3-card-variants-and-proxies) still stands: an oracle id is exactly what
+  a `unique=art` search takes, so having the printing costs nothing and every art
+  is still fetched. Second, **the list rotates** (123 of 540 cards changed
+  between December 2024 and August 2026), so the export is refreshed and the hash
+  database rebuilt before a draft, and the enrollment pass in
+  [3.1](#31-enrollment-pass) is what catches the case where nobody remembered to.
 - Dragon Shield **Matte** or **Classic**? Decides how much the glare sweep
   matters.
 - What Python version does the Jetson repo target? Sets the runtime floor and
