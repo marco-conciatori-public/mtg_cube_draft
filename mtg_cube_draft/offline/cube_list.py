@@ -262,6 +262,18 @@ def as_dictionaries(cards: Iterable[CubeCard]) -> list[dict[str, Any]]:
     return [{key: value for key, value in asdict(card).items() if value is not None} for card in cards]
 
 
+def from_dictionaries(entries: Iterable[dict[str, Any]]) -> list[CubeCard]:
+    """
+    Rebuild cards from the written form, which is how the Scryfall fetch reads the artifact.
+
+    Unknown keys are ignored rather than rejected, so that a field added to the artifact later
+    does not break a step that has no interest in it.
+    """
+    fields = {field for field in CubeCard.__dataclass_fields__}
+
+    return [CubeCard(**{key: value for key, value in entry.items() if key in fields}) for entry in entries]
+
+
 def _card_from_json_entry(entry: dict[str, Any]) -> CubeCard:
     # 'details' is Scryfall's own record of the printing, cached by CubeCobra. It is the only
     # place the oracle id appears, and it is also the more trustworthy source for the rest.

@@ -1,0 +1,73 @@
+# Scryfall card image fetch, read by mtg_cube_draft/offline/fetch_card_images.py.
+#
+# The script has no command line interface: run it from the IDE with no arguments.
+#
+# Order of operations: fetch_cube_list.py, then ingest_cube_list.py, then this. The full run
+# is thousands of requests and takes a few minutes; every rerun after that is seconds, because
+# resolved cards come from the catalogue and images already on disk are skipped.
+
+verbose = 1
+
+# --- input -------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory.
+cards_input = "data/cube/cube_cards.json"
+
+# --- what to fetch -------------------------------------------------------------------------
+# Scryfall image size: small, normal, large, png, art_crop, border_crop. "normal" is 488x680,
+# which is already far more detail than a 16x16 DCT hash can use; "small" is soft enough that
+# its compression artefacts could plausibly reach the hash, so it is not the default.
+# Changing this invalidates the cached catalogue, since the size is part of every image URL.
+image_size = "normal"
+
+# Appended to every Scryfall search. Empty means "every distinct art of the card", which is
+# what DESIGN.md section 3 asks for. Worth setting to "game:paper" if digital-only printings
+# turn out to add arts the physical cube cannot contain.
+extra_search_filter = ""
+
+# Caps, both 0 for "no cap". These are for trying the pipeline out cheaply. Note that a capped
+# run rewrites the catalogue to cover only the cards it looked at, so a full catalogue appears
+# to shrink; the next uncapped run restores it from cache at no request cost, and the image
+# files are never touched.
+maximum_cards = 0
+maximum_arts_per_card = 0
+
+# Ask Scryfall again about cards the catalogue already covers. Normally false: the whole point
+# of the catalogue is that a rerun costs no requests.
+refresh_search = false
+
+# --- request behaviour -------------------------------------------------------------------
+# Sent as User-Agent. Scryfall answers the default python-requests one with a 400
+# (subcode: generic_user_agent), so this is required, not politeness.
+user_agent = "mtg-cube-draft/0.1"
+timeout_seconds = 30.0
+# Scryfall documents 50 to 100 ms between API requests, but 100 ms sustained over hundreds of
+# requests really does get 429ed, so the default here is slower than the documented floor.
+# Being rate limited anyway is survivable: the downloader permanently halves its rate each
+# time it happens, up to maximum_delay_seconds, so one 429 protects the rest of the run.
+# The image CDN is a different host with its own limits and gets its own downloader, so the
+# two never wait on each other.
+api_request_delay_seconds = 0.2
+image_request_delay_seconds = 0.05
+maximum_delay_seconds = 2.0
+# Retries cover 429 and 5xx replies and connection failures, and honour a Retry-After header.
+# A 404 means the card does not exist and is not retried.
+max_retries = 5
+retry_backoff_seconds = 2.0
+# Print a line every N searches or downloads. 0 turns progress off.
+progress_every = 50
+
+# --- checks ------------------------------------------------------------------------------
+# With false, a run that could not resolve a card or download an image raises at the end,
+# after writing everything that did work. A card missing from the database is a card the robot
+# can never recognise, so it should not be reported as success. Rerunning retries only what
+# failed. Set true to accept a known-incomplete fetch.
+allow_missing = false
+
+# --- output ------------------------------------------------------------------------------
+# Images are named by Scryfall id, never by card name: "/" is not legal in a Windows filename
+# and would silently lose "Life // Death", and accented names have been seen to reach disk
+# with their accents stripped, where a later lookup by name no longer finds them.
+image_folder = "data/card_images"
+# Every image with the card it belongs to. The hash database builder (0.6) reads this rather
+# than the folder, so it never has to infer a card from a file name.
+catalogue_output = "data/cube/card_images.json"
