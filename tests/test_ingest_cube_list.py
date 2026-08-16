@@ -32,7 +32,54 @@ def test_the_artifact_records_which_export_it_came_from(parameters):
     written = ingest_cube_list.ingest(parameters)
 
     payload = json.loads(written['cards'].read_text(encoding='utf-8'))
-    assert payload['source'] == parameters['cube_list_input']
+    assert payload['source']['path'] == parameters['cube_list_input']
+    assert payload['source']['digest'].startswith('sha256:')
+    assert payload['source']['byte_count'] > 0
+
+
+def test_the_digest_describes_the_bytes_that_were_actually_read(parameters, cube_json_path):
+    """Computed here rather than trusted from the fetch record, so a hand-edited file shows up."""
+    first = json.loads(ingest_cube_list.ingest(parameters)['cards'].read_text(encoding='utf-8'))
+
+    cube_json_path.write_text(cube_json_path.read_text(encoding='utf-8') + ' ', encoding='utf-8')
+    second = json.loads(ingest_cube_list.ingest(parameters)['cards'].read_text(encoding='utf-8'))
+
+    assert first['source']['digest'] != second['source']['digest']
+
+
+def test_the_fetch_record_left_by_the_downloader_is_carried_into_the_artifact(parameters, cube_json_path):
+    """Which URL, and when. Neither can be recovered from the export file itself."""
+    cube_json_path.with_suffix('.fetch.json').write_text(
+        json.dumps(
+            {
+                'source_url': 'https://cubecobra.com/cube/api/cubeJSON/modovintage',
+                'fetched_at': '2026-08-16T12:30:00+00:00',
+                'digest': 'sha256:whatever',
+            }
+        ),
+        encoding='utf-8',
+    )
+
+    payload = json.loads(ingest_cube_list.ingest(parameters)['cards'].read_text(encoding='utf-8'))
+
+    assert payload['source']['source_url'] == 'https://cubecobra.com/cube/api/cubeJSON/modovintage'
+    assert payload['source']['fetched_at'] == '2026-08-16T12:30:00+00:00'
+
+
+def test_an_export_downloaded_by_hand_has_no_fetch_record_and_that_is_fine(parameters):
+    payload = json.loads(ingest_cube_list.ingest(parameters)['cards'].read_text(encoding='utf-8'))
+
+    assert 'source_url' not in payload['source']
+    assert payload['source']['digest'].startswith('sha256:')
+
+
+def test_a_corrupt_fetch_record_does_not_fail_an_otherwise_fine_ingest(parameters, cube_json_path):
+    """It is provenance. The digest computed here still identifies the list exactly."""
+    cube_json_path.with_suffix('.fetch.json').write_text('{ not json', encoding='utf-8')
+
+    payload = json.loads(ingest_cube_list.ingest(parameters)['cards'].read_text(encoding='utf-8'))
+
+    assert payload['card_count'] == 2
 
 
 def test_a_card_count_that_does_not_match_the_config_stops_the_run(parameters):

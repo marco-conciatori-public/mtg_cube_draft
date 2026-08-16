@@ -16,6 +16,7 @@ Imports here are absolute rather than relative on purpose: this module is launch
 by the IDE Run button, where ``__package__`` is empty and a relative import would fail.
 """
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,12 @@ _SUMMARY_PRINT_LEVEL = 1
 
 # How many unidentified card names to name in the summary before giving up and counting them.
 _NAMES_LISTED = 5
+
+_DIGEST_NAME = 'sha256'
+
+# Fields copied from the fetch record that fetch_cube_list.py leaves beside an export. Absent
+# when the export was downloaded by hand, which is why none of them is required.
+_FETCH_RECORD_FIELDS = ('source_url', 'fetched_at')
 
 
 def main(**overrides: Any) -> dict[str, Path]:
@@ -74,7 +81,7 @@ def _write_cards(
         # The source is recorded because the cube list is not stable: the MTGO Vintage Cube
         # rotates, and 123 of its 540 cards changed between December 2024 and August 2026. A
         # hash database that no longer matches the physical cube is otherwise a silent failure.
-        'source': str(source_path),
+        'source': _source_record(source_path),
         'card_count': len(cards),
         'cards': cube_list.as_dictionaries(cards),
     }
@@ -86,6 +93,36 @@ def _write_cards(
         cards_file.write('\n')
 
     return path
+
+
+def _source_record(source_path: Path) -> dict[str, Any]:
+    """
+    Everything needed later to answer "which cube list was this built from".
+
+    The digest is computed here rather than trusted from the fetch record, so that it
+    describes the bytes actually read even when the export was replaced by hand. The URL and
+    the fetch time can only come from the record, and are simply absent without one.
+    """
+    body = source_path.read_bytes()
+    record: dict[str, Any] = {
+        'path': str(source_path),
+        'digest': f'{_DIGEST_NAME}:{hashlib.new(_DIGEST_NAME, body).hexdigest()}',
+        'byte_count': len(body),
+    }
+
+    fetch_record_path = source_path.with_suffix('.fetch.json')
+    if fetch_record_path.is_file():
+        try:
+            fetched = json.loads(fetch_record_path.read_text(encoding='utf-8'))
+        except ValueError:
+            # A corrupt fetch record is not worth failing an otherwise fine ingest over: it is
+            # provenance, and the digest above still identifies the list exactly.
+            fetched = {}
+        for field in _FETCH_RECORD_FIELDS:
+            if fetched.get(field) is not None:
+                record[field] = fetched[field]
+
+    return record
 
 
 def _print_summary(

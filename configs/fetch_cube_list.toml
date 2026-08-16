@@ -1,0 +1,47 @@
+# CubeCobra download, read by mtg_cube_draft/offline/fetch_cube_list.py.
+#
+# The script has no command line interface: run it from the IDE with no arguments.
+#
+# Run this whenever the cube may have changed, then run ingest_cube_list.py. The MTGO Vintage
+# Cube rotates: 123 of its 540 cards changed between December 2024 and August 2026.
+
+verbose = 1
+
+# --- which cube --------------------------------------------------------------------------
+# The short id in the CubeCobra URL, https://cubecobra.com/cube/list/modovintage.
+cube_id = "modovintage"
+
+# "json" or "csv". JSON is preferred and is what the rest of the pipeline expects: its
+# entries carry Scryfall's oracle id per card, so no card ever has to be looked up by name.
+# The CSV has only set plus collector number. A plain text list cannot be downloaded at all
+# and has to be supplied by hand.
+source_format = "json"
+
+# --- request behaviour -------------------------------------------------------------------
+# Sent as User-Agent. Scryfall rejects the default python-requests one outright, so this
+# project always names itself; adding a contact address is the polite form.
+user_agent = "mtg-cube-draft/0.1"
+timeout_seconds = 30.0
+# Seconds to leave between requests. One request is issued here, so this only matters for
+# retries, but the policy is shared with the Scryfall fetch where it matters a lot.
+request_delay_seconds = 0.2
+# Ceiling for the automatic slowdown that follows a 429.
+maximum_delay_seconds = 2.0
+# Retries apply to 429 and 5xx replies and to connection failures. A 404 or a 400 is not
+# retried, because repeating a request the server has already rejected only fails slower.
+max_retries = 3
+retry_backoff_seconds = 2.0
+
+# --- checks ------------------------------------------------------------------------------
+# Refuse to replace the export already on disk with a download holding fewer cards than this.
+# A CSV truncated after its header parses perfectly well into zero cards, and this is what
+# stops that from quietly becoming the cube list.
+minimum_card_count = 100
+
+# --- output ------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory. Keep the
+# extension matching source_format, since ingest_cube_list.py picks its parser by suffix.
+#
+# A fetch record is written beside this file as modovintage.fetch.json, holding the URL, the
+# time and a digest of the bytes. Ingestion copies those into cube_cards.json.
+export_output = "data/cube/modovintage.json"
