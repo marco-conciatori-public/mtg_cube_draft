@@ -26,9 +26,10 @@ artifact promises. No card-recognition code yet.
 It rotates: 123 of its 540 cards changed between December 2024 and August 2026,
 so the export gets refreshed before a draft and the hash database rebuilt.
 
-**Next action:** task 0.5, the Scryfall fetch, which is now unblocked and has an
-oracle id for every card. Task 0.3 (print the mat) needs Marco and can run in
-parallel; it is the long pole, since 0.7 and then 0.9 depend on it.
+**Next action:** task 0.5, which is now unblocked and has an oracle id for every
+card. It also picked up the CubeCobra fetcher, so that refreshing the rotating
+list stops being a manual step. Task 0.3 (print the mat) needs Marco and can run
+in parallel; it is the long pole, since 0.7 and then 0.9 depend on it.
 
 **Blocked on:** nothing.
 
@@ -105,15 +106,40 @@ match is much worse than a rejection, since a rejection can ask a human.
       neither is ever passed in a pack. An `expected_card_count` guard refuses to
       write an artifact of the wrong size, which is how reading the wrong file or
       the wrong board gets caught here rather than at the hash database.
-- [ ] **0.5 Scryfall fetch.** Resolve names to oracle IDs, fetch every distinct
-      art per card, download images to a local cache. Respect the rate limit
-      (~10 req/s, 50-100ms delay). Cache aggressively, this should be run once
-      and then be instant.
+- [ ] **0.5 Scryfall fetch, plus the CubeCobra fetcher.** Resolve names to oracle
+      IDs, fetch every distinct art per card, download images to a local cache.
+      Respect the rate limit (~10 req/s, 50-100ms delay). Cache aggressively,
+      this should be run once and then be instant.
 
       The name-to-oracle-id step is mostly moot after 0.4: the CubeCobra JSON
       export supplies an oracle id for all 540 cards, so this is a `unique=art`
       search per oracle id. Keep the name path working for the plain text
       fallback, which is the only source that arrives without ids.
+
+      **The CubeCobra fetcher** closes the last manual step in the pipeline. The
+      export currently gets into `data/cube/` by hand, and since the cube rotates
+      that is the step most likely to be skipped before a draft, which is exactly
+      the failure the whole hash database rests on. A new config-only
+      `offline/fetch_cube_list.py` plus `configs/fetch_cube_list.toml` downloads
+      it, giving the chain **fetch, then ingest (0.4), then Scryfall (0.5)**.
+
+      - Endpoints, both confirmed working, with the cube short id
+        (`modovintage`) as a config key rather than a hardcoded URL:
+        `https://cubecobra.com/cube/api/cubeJSON/<id>` for the preferred JSON,
+        and `https://cubecobra.com/cube/download/csv/<id>` for the CSV.
+      - It stays a **separate script** from `ingest_cube_list.py`. Ingestion is
+        deliberately offline and testable from a string (see 0.4), and folding a
+        download into it would cost exactly that.
+      - Record the **fetch date and a digest of the downloaded bytes**, and carry
+        both into `cube_cards.json`. The artifact currently records only the
+        source path, which cannot answer "was the database built from the list
+        that is on the table". A rotating list makes that question routine.
+      - Never overwrite an existing export with a failed or empty download. Write
+        to a temporary file and move it into place only on success, since a
+        half-written export that still parses is the bad case.
+      - CubeCobra served every request fine with a custom `User-Agent`, so send
+        one. Whether it also rejects the library default, the way Scryfall does,
+        was not tested.
 
       Known gotcha: Scryfall **rejects the default `python-requests` User-Agent**
       with a 400 (`subcode: generic_user_agent`). The downloader has to send a
