@@ -223,8 +223,35 @@ photographs, where glare, angle and focus have yet to be paid for.
   guide. Not enforced, detection still runs on contours.
 
 Resolution check: A3 at 1080p is ~4.6 px/mm, at 720p ~3 px/mm, putting the art
-box at 240px or 155px wide. Both are far more than a 16x16 pHash needs, so even
-a 720p arm camera is fine.
+box at 240px or 155px wide. Both are far more than a 16x16 pHash needs.
+
+**The arm camera is neither.** It is a 0.3MP 110-degree USB module, so 640x480
+is the sensor and not a setting. That is 1.5 px/mm at the theoretical best,
+where the 420mm mat fills the frame edge to edge, and about 1.0 px/mm in a
+framing that leaves the mat any room in the picture, which puts a card art box
+at 50 to 65px wide rather than 155. Two consequences, one softer than it looks
+and one harder.
+
+The soft one: it is not obviously fatal. [3.3](#33-the-normalization-contract)
+normalizes every card to the same canonical size before hashing anyway, and 0.6
+measured that halving an image's resolution costs 2 to 4 bits of a 256-bit hash
+against a worst-case separation of 46 bits. What it removes is margin, and
+margin is what the phase 0 gate is actually about.
+
+The hard one: framing stops being a detail. At 110 degrees the mat only fills
+the frame from about 15 to 20cm away, which is closer than a robot parked at
+the table edge will be, and a wide lens at that distance also bows straight
+lines, which the four-marker homography does not model. So the options, in
+increasing order of effort: **photograph the mat in two or three arm poses** and
+associate cards in mat coordinates, which is mostly reuse since the sweep in
+[6](#6-glare-handling) already moves the arm and already merges per card;
+**move the recognition to the RDK X3's internal camera**, whose own config file
+offers 1920x1080, at the cost of the arm's precise positioning and of settling
+[10.2](#102-which-board-runs-the-recognition) by hardware rather than by
+benchmark; or **fit a better USB camera to the arm**, which is cheap and makes
+the original assumption true again. Task 0.7 measures the px/mm on the mat in
+every photograph, from the known 378mm between marker centres, so this gets
+decided on measurements rather than on this paragraph.
 
 ### 4.1 The printed mat and its geometry artifact
 
@@ -484,6 +511,19 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
   between December 2024 and August 2026), so the export is refreshed and the hash
   database rebuilt before a draft, and the enrollment pass in
   [3.1](#31-enrollment-pass) is what catches the case where nobody remembered to.
+- **Does the arm camera's 110-degree lens need calibrating out?** A lens that
+  wide bows straight lines, and the mat-to-image homography in
+  [2](#2-recognition-approach) assumes a pinhole projection, so a card near the
+  frame edge stays curved after rectification and hashes worse than one in the
+  middle. If 0.7's photographs show it, the fix is a standard
+  `cv2.calibrateCamera` pass and an undistort before anything else, which is an
+  afternoon and one extra artifact, not a redesign. The printed mat is itself a
+  usable calibration target, since every marker corner has known millimetre
+  coordinates.
+- **Which camera, given [4](#4-physical-setup)?** The arm camera is 0.3MP, the
+  RDK X3's internal one offers 1080p but is fixed to the chassis and on the
+  other board. Tied to [10.2](#102-which-board-runs-the-recognition), and 0.7 is
+  the measurement that decides it.
 - Dragon Shield **Matte** or **Classic**? Decides how much the glare sweep
   matters.
 - What Python version does the Jetson repo target? Sets the runtime floor and

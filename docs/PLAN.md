@@ -38,6 +38,16 @@ It rotates: 123 of its 540 cards changed between December 2024 and August 2026,
 so all three fetch scripts get rerun before a draft and the hash database
 rebuilt.
 
+**The arm camera is 0.3MP** (640x480, 110 degrees), which the robot manual
+settled and which [4](DESIGN.md#4-physical-setup) now records: the design
+assumed ~4.6 px/mm over the mat and this camera gives about 1.0, with a card art
+box 50 to 65px wide instead of 155. Not obviously fatal, since a hash is
+computed on a normalized card either way, but it spends most of the margin the
+phase 0 gate was supposed to have, and a 110-degree lens also bows the straight
+lines the homography assumes. The capture script measures the real px/mm in
+every shot, so 0.7 is now also the experiment that decides between living with
+it, sweeping the mat in two or three arm poses, and changing camera.
+
 **Next action:** **task 0.7, run the capture session and label the photos.** It
 is the only remaining input the rest of phase 0 is waiting for: 0.8 can be
 written blind, but nothing it produces can be judged without real photographs,
@@ -268,11 +278,16 @@ match is much worse than a rejection, since a rejection can ask a human.
         glare, then offers a retake. A photo missing a mat corner is a photo the
         detector can never use, and that has to be found while the pack is still
         on the table.
-      - It **records what the camera actually did**, and can probe every mode the
-        camera supports. This matters more than it sounds: the arm camera streams
-        at 640x480 today, which is ~1.5 px/mm over the A3 mat against the ~4.6
-        that [4](DESIGN.md#4-physical-setup) assumes, so what the sensor can
-        really deliver is a phase 0 input, not a detail.
+      - It **measures the pixels per millimetre actually landing on the mat**,
+        from the known 378mm between the marker centres, and warns below 1.0.
+        This is the headline number of the session now that the arm camera is
+        known to be a 0.3MP 110-degree module: 640x480 is the sensor, not a
+        setting, so the ~4.6 px/mm that [4](DESIGN.md#4-physical-setup) assumed
+        is not available and the question is how far short it falls. A rehearsal
+        against a synthetically warped mat at 640x480, with the mat filling a
+        realistic share of the frame, gives 0.95 to 1.25 px/mm, or a card art
+        box 49 to 65px wide. It also records what the camera negotiated, the
+        backend, and optionally every mode the camera claims to have.
 
       **The artifacts 0.9 reads**, one folder per session:
       `photo_NNN.png` (lossless, so nothing is tuned against JPEG artefacts),
@@ -292,9 +307,12 @@ match is much worse than a rejection, since a rejection can ask a human.
       is the tool that tunes every threshold in the system.
 - [ ] **0.10 Decision point.** Review accuracy. Settle the open questions in
       [DESIGN.md section 13](DESIGN.md#13-open-questions) that phase 0 can
-      answer empirically: headlight on or off, whether the glare sweep is needed
-      at all, inset-crop percentage, hash size, margin threshold, and whether the
-      mat's dark field is the right background or a mid-tone colour separates
+      answer empirically: **whether the 0.3MP arm camera resolves a card well
+      enough at all**, and if not whether the answer is an arm-pose sweep or a
+      different camera; whether the 110-degree lens needs calibrating out;
+      headlight on or off; whether the glare sweep is needed at all;
+      inset-crop percentage; hash size; margin threshold; and whether the mat's
+      dark field is the right background or a mid-tone colour separates
       black-bordered cards better.
 
 ## Phase 1: recognition on the robot
