@@ -11,7 +11,7 @@ check hardware). Everything else is code.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1, 0.2, 0.4, 0.5 and 0.6 done.
+**Current phase:** 0, tasks 0.1 through 0.6 done.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
@@ -25,20 +25,29 @@ tests passing, including a round trip that renders the mat and has `cv2.aruco`
 find all four markers at the millimetre positions the artifact promises. Nothing
 yet reads a photograph: the detector is 0.8.
 
+**The mat is printed** (three copies, calibration bar measured at exactly 100mm,
+so the sheet came out at 100% scale and every millimetre in
+`configs/mat_geometry.toml` is trustworthy), and the tool that photographs it
+exists: `scripts/capture_mat_photos.py` in the Jetson repo
+(`voice_robot_interaction`), driven by `configs/capture_mat_photos.yaml`. It runs
+the whole 0.7 session, twenty planned shots across ten card layouts, and writes
+`session.json` plus one `layout_NN.cards.txt` per layout for the labels.
+
 **The cube** is the MTGO Vintage Cube, <https://cubecobra.com/cube/list/modovintage>.
 It rotates: 123 of its 540 cards changed between December 2024 and August 2026,
 so all three fetch scripts get rerun before a draft and the hash database
 rebuilt.
 
-**Next action:** **task 0.3, print the mat, and it is now the only thing holding
-phase 0 up.** Everything buildable without hardware is built: 0.8's detector can
-be written, but it cannot be judged without 0.7's photographs, and those need the
-printed mat. 0.8 also already has half its work done, since the normalization and
-hashing it needs are in `runtime/` from 0.6; what remains there is the geometry,
-ArUco to homography to contours to quads to warp.
+**Next action:** **task 0.7, run the capture session and label the photos.** It
+is the only remaining input the rest of phase 0 is waiting for: 0.8 can be
+written blind, but nothing it produces can be judged without real photographs,
+and 0.9 and 0.10 are entirely about measuring against them. 0.8 also already has
+half its work done, since the normalization and hashing it needs are in
+`runtime/` from 0.6; what remains there is the geometry, ArUco to homography to
+contours to quads to warp.
 
-**Blocked on:** nothing, but see above: 0.7 and 0.9 wait on 0.3, which is
-Marco's.
+**Blocked on:** nothing. 0.7 is Marco's to run, and 0.8 can be written in
+parallel with it.
 
 ---
 
@@ -89,10 +98,17 @@ match is much worse than a rejection, since a rejection can ask a human.
       A **100mm calibration bar** is printed down the left strip so the print
       scale can actually be checked. The layout **refuses to emit** a mat whose
       card slots could cover a marker.
-- [ ] **0.3 [M] Print the mat** (`data/mat/draft_mat.pdf`, at 100% scale, not
+- [x] **0.3 [M] Print the mat** (`data/mat/draft_mat.pdf`, at 100% scale, not
       "fit to page", then check the calibration bar with a ruler) and set up the
       drafting geometry (robot on the table, or on a box). Confirm the view angle
       is 45 degrees or steeper.
+
+      Printed in three copies, and the 100mm calibration bar measures exactly
+      100mm, so the sheets came out at true scale and every millimetre in
+      `configs/mat_geometry.toml` describes the physical mat. The view angle is
+      part of 0.7: the capture script reports how much of the frame the mat fills
+      and whether all four markers are visible, which is the same question asked
+      in numbers.
 - [x] **0.4 Cube list ingestion.** `offline/cube_list.py` parses the three shapes
       the cube can arrive in, and `offline/ingest_cube_list.py`, config-only and
       driven by `configs/ingest_cube_list.toml`, writes the normalized
@@ -233,6 +249,39 @@ match is much worse than a rejection, since a rejection can ask a human.
       pack size (15 down to a few), lighting, and headlight on/off. Arm camera
       preferred since that is the deployment condition, but a phone is fine to
       unblock. Label them (list of card names per photo).
+
+      **The tool for it is written**, and it lives in the Jetson repo rather than
+      here, because that is where the arm camera is attached:
+      `scripts/capture_mat_photos.py` in `voice_robot_interaction`, config-only
+      via `configs/capture_mat_photos.yaml`. What it does beyond taking a
+      picture, and why:
+
+      - It **plans the session** as 20 shots over 10 layouts, so the spread the
+        task asks for is decided once in a config rather than remembered card by
+        card at the table.
+      - It **groups shots by layout**. Shots sharing a layout are the same cards
+        physically untouched under different light, so the card list is typed
+        **once per layout** instead of once per photo, which is what makes 20
+        labelled photos a twenty-minute job rather than an evening.
+      - It **measures each shot as the shutter closes**: the four ArUco markers,
+        how much of the frame the mat fills, focus, brightness and blown-out
+        glare, then offers a retake. A photo missing a mat corner is a photo the
+        detector can never use, and that has to be found while the pack is still
+        on the table.
+      - It **records what the camera actually did**, and can probe every mode the
+        camera supports. This matters more than it sounds: the arm camera streams
+        at 640x480 today, which is ~1.5 px/mm over the A3 mat against the ~4.6
+        that [4](DESIGN.md#4-physical-setup) assumes, so what the sensor can
+        really deliver is a phase 0 input, not a detail.
+
+      **The artifacts 0.9 reads**, one folder per session:
+      `photo_NNN.png` (lossless, so nothing is tuned against JPEG artefacts),
+      `session.json` (per photo: layout, pack size, headlight, lighting, the
+      measurements above, and the `cards_file` its labels are in), and
+      `layout_NN.cards.txt` (one card name per line, `#` comments ignored).
+      Photographs are grouped under `runs`, since a session can be continued with
+      different camera settings and those settings are part of what its photos
+      mean.
 - [ ] **0.8 Detector and matcher.** The full pipeline from
       [DESIGN.md section 2](DESIGN.md#2-recognition-approach): ArUco to
       homography to rectify to contours to quads to warp to inset crop to hash
