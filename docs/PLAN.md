@@ -31,7 +31,10 @@ so the sheet came out at 100% scale and every millimetre in
 exists: `scripts/capture_mat_photos.py` in the Jetson repo
 (`voice_robot_interaction`), driven by `configs/capture_mat_photos.yaml`. It runs
 the whole 0.7 session, twenty planned shots across ten card layouts, and writes
-`session.json` plus one `layout_NN.cards.txt` per layout for the labels.
+`session.json` plus one `layout_NN.cards.txt` per layout for the labels. Pointing the
+robot at the mat first is `scripts/aim_camera.py` in the same repo, driven by
+`configs/aim_camera.yaml`: a live view with those same measurements turned into
+instructions, served to a browser on the PC when the Jetson has no display.
 
 **The cube** is the MTGO Vintage Cube, <https://cubecobra.com/cube/list/modovintage>.
 It rotates: 123 of its 540 cards changed between December 2024 and August 2026,
@@ -288,6 +291,16 @@ match is much worse than a rejection, since a rejection can ask a human.
         realistic share of the frame, gives 0.95 to 1.25 px/mm, or a card art
         box 49 to 65px wide. It also records what the camera negotiated, the
         backend, and optionally every mode the camera claims to have.
+
+      **Aiming happens before any of that**, and has its own tool for the same reason:
+      `scripts/aim_camera.py`, config-only via `configs/aim_camera.yaml`. It photographs
+      nothing and writes nothing, and shows the measurements live as instructions rather
+      than numbers: which marker is out of frame, which way the mat sits off centre,
+      closer or further, too shallow an angle. It reads the camera and the mat geometry
+      from `capture_mat_photos.yaml` rather than restating them, so the aim is measured
+      under the settings the session will actually use, and it works on a headless Jetson
+      by serving the view as MJPEG to a browser on the PC. The robot gets parked once,
+      before the cards come out of the box.
 
       **The artifacts 0.9 reads**, one folder per session:
       `photo_NNN.png` (lossless, so nothing is tuned against JPEG artefacts),
