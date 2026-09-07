@@ -232,6 +232,18 @@ framing that leaves the mat any room in the picture, which puts a card art box
 at 50 to 65px wide rather than 155. Two consequences, one softer than it looks
 and one harder.
 
+Measured at the camera itself on 2026-09-07, opening the 0.7 session, so this is
+no longer the manual's word: the mode probe finds **exactly one mode, 640x480**,
+and every larger size asked for (up to 4K) comes back as 640x480 rather than as
+an interpolated frame, so there is nothing to raise and no upscaled mode to be
+tempted by. The camera also negotiates **YUYV**, not the MJPG the config asks
+for, on the V4L2 backend. That costs nothing at this size, since 640x480 at 30fps
+fits in USB 2.0 bandwidth uncompressed, and it is worth knowing only because MJPG
+is normally what buys a UVC camera its top resolution: here there is no top
+resolution to buy. The 1.5 px/mm ceiling stands as written, a card art box about
+79px wide with the mat filling the frame edge to edge, before any of it is given
+back to framing.
+
 The soft one: it is not obviously fatal. [3.3](#33-the-normalization-contract)
 normalizes every card to the same canonical size before hashing anyway, and 0.6
 measured that halving an image's resolution costs 2 to 4 bits of a 256-bit hash

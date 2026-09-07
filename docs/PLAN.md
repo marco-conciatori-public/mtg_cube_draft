@@ -42,7 +42,10 @@ so all three fetch scripts get rerun before a draft and the hash database
 rebuilt.
 
 **The arm camera is 0.3MP** (640x480, 110 degrees), which the robot manual
-settled and which [4](DESIGN.md#4-physical-setup) now records: the design
+settled, which the camera's own mode probe confirmed on 2026-09-07 (one mode,
+640x480, every larger size refused rather than interpolated, and YUYV rather
+than the MJPG the config asks for), and which [4](DESIGN.md#4-physical-setup)
+records: the design
 assumed ~4.6 px/mm over the mat and this camera gives about 1.0, with a card art
 box 50 to 65px wide instead of 155. Not obviously fatal, since a hash is
 computed on a normalized card either way, but it spends most of the margin the
@@ -291,6 +294,16 @@ match is much worse than a rejection, since a rejection can ask a human.
         realistic share of the frame, gives 0.95 to 1.25 px/mm, or a card art
         box 49 to 65px wide. It also records what the camera negotiated, the
         backend, and optionally every mode the camera claims to have.
+
+      **The first thing the session measured**, 2026-09-07: the mode probe
+      offers one mode and one only, 640x480, refusing every larger size rather
+      than interpolating one, and the camera runs YUYV on the V4L2 backend
+      despite the config asking for MJPG. So the 0.3MP is the hardware, the
+      1.5 px/mm ceiling in [4](DESIGN.md#4-physical-setup) is real, and
+      `probe_camera_modes` can go back to false. Also worth knowing for later
+      runs: the camera's `/dev/video` index moves with the USB port it is
+      plugged into, and it enumerated as 0 after a port change, so `video_id`
+      is a thing to check rather than a constant.
 
       **Aiming happens before any of that**, and has its own tool for the same reason:
       `scripts/aim_camera.py`, config-only via `configs/aim_camera.yaml`. It photographs
