@@ -225,8 +225,9 @@ photographs, where glare, angle and focus have yet to be paid for.
 Resolution check: A3 at 1080p is ~4.6 px/mm, at 720p ~3 px/mm, putting the art
 box at 240px or 155px wide. Both are far more than a 16x16 pHash needs.
 
-**The arm camera is neither.** It is a 0.3MP 110-degree USB module, so 640x480
-is the sensor and not a setting. That is 1.5 px/mm at the theoretical best,
+**The arm camera the robot shipped with was neither**, and was replaced for it
+(see the end of this section). It was a 0.3MP 110-degree USB module, so 640x480
+was the sensor and not a setting. That is 1.5 px/mm at the theoretical best,
 where the 420mm mat fills the frame edge to edge, and about 1.0 px/mm in a
 framing that leaves the mat any room in the picture, which puts a card art box
 at 50 to 65px wide rather than 155. Two consequences, one softer than it looks
@@ -264,6 +265,27 @@ benchmark; or **fit a better USB camera to the arm**, which is cheap and makes
 the original assumption true again. Task 0.7 measures the px/mm on the mat in
 every photograph, from the known 378mm between marker centres, so this gets
 decided on measurements rather than on this paragraph.
+
+**Decided on those measurements, 2026-09-19: a better USB camera.** The 0.3MP
+module failed before a single card was hashed. Aimed as well as its lens
+allowed, the far edge of the mat came out at 1.19 px/mm, which makes an 18mm
+corner marker about 21px, or 3.5px per ArUco cell, and at that size the far
+marker went undetected while a card's art was read as a marker that is not on
+the mat (id 17). It was replaced with an **InnoMaker U20-16MP-AF** (1/2.8"
+IMX298, 65.8 degrees horizontal, phase detection autofocus, MJPG up to 4K). The
+new camera then gave a clean controlled comparison, same camera and same
+parking with only the resolution changed: left at 640x480 it reproduced the
+failure exactly (0.79 to 1.03 px/mm, marker 0 flickering in and out, phantom
+ids 17 and 37), and at 2592x1944 it measured **3.20 to 4.18 px/mm** with all
+four markers found in every reading and no phantoms, a card art box 166 to
+217px wide, with the mat at only 28% of the frame. So the failure was the
+resolution and nothing else, and the original assumption above is restored by
+hardware. 2592x1944 because it is 4:3 like the sensor, so the whole field of
+view is kept, and because photographs taken that large can be downscaled later
+to find out how little resolution recognition really needs, where one taken too
+small can never be upscaled. The narrower lens also works from a normal
+distance and bows straight lines far less. The pose sweep and the RDK X3's
+camera remain options, now without a reason to take them.
 
 ### 4.1 The printed mat and its geometry artifact
 
@@ -523,8 +545,10 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
   between December 2024 and August 2026), so the export is refreshed and the hash
   database rebuilt before a draft, and the enrollment pass in
   [3.1](#31-enrollment-pass) is what catches the case where nobody remembered to.
-- **Does the arm camera's 110-degree lens need calibrating out?** A lens that
-  wide bows straight lines, and the mat-to-image homography in
+- **Does the arm camera's lens need calibrating out?** Much less likely since the
+  110-degree module was replaced by a 65.8-degree one ([4](#4-physical-setup)),
+  but not ruled out. A wide lens bows straight lines, and the mat-to-image
+  homography in
   [2](#2-recognition-approach) assumes a pinhole projection, so a card near the
   frame edge stays curved after rectification and hashes worse than one in the
   middle. If 0.7's photographs show it, the fix is a standard
@@ -532,10 +556,13 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
   afternoon and one extra artifact, not a redesign. The printed mat is itself a
   usable calibration target, since every marker corner has known millimetre
   coordinates.
-- **Which camera, given [4](#4-physical-setup)?** The arm camera is 0.3MP, the
-  RDK X3's internal one offers 1080p but is fixed to the chassis and on the
-  other board. Tied to [10.2](#102-which-board-runs-the-recognition), and 0.7 is
-  the measurement that decides it.
+- **Which camera, given [4](#4-physical-setup)?** **Answered 2026-09-19:** a
+  better USB camera on the arm, an InnoMaker U20-16MP-AF at 2592x1944, measured
+  at 3.20 to 4.18 px/mm on its first aiming run. The robot's 0.3MP camera could
+  not hold the mat's corner markers, and the RDK X3's internal one, fixed to the
+  chassis and on the other board, was never needed. What stays open is how much
+  of that resolution recognition actually uses, which 0.10 answers by
+  downscaling the 0.7 photographs.
 - Dragon Shield **Matte** or **Classic**? Decides how much the glare sweep
   matters.
 - What Python version does the Jetson repo target? Sets the runtime floor and

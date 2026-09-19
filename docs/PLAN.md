@@ -41,18 +41,15 @@ It rotates: 123 of its 540 cards changed between December 2024 and August 2026,
 so all three fetch scripts get rerun before a draft and the hash database
 rebuilt.
 
-**The arm camera is 0.3MP** (640x480, 110 degrees), which the robot manual
-settled, which the camera's own mode probe confirmed on 2026-09-07 (one mode,
-640x480, every larger size refused rather than interpolated, and YUYV rather
-than the MJPG the config asks for), and which [4](DESIGN.md#4-physical-setup)
-records: the design
-assumed ~4.6 px/mm over the mat and this camera gives about 1.0, with a card art
-box 50 to 65px wide instead of 155. Not obviously fatal, since a hash is
-computed on a normalized card either way, but it spends most of the margin the
-phase 0 gate was supposed to have, and a 110-degree lens also bows the straight
-lines the homography assumes. The capture script measures the real px/mm in
-every shot, so 0.7 is now also the experiment that decides between living with
-it, sweeping the mat in two or three arm poses, and changing camera.
+**The arm camera has been replaced.** The robot's own was 0.3MP (640x480, 110
+degrees, confirmed by its mode probe on 2026-09-07), and aiming it at the mat
+for 0.7 settled the question [4](DESIGN.md#4-physical-setup) had left open: at
+about 1.2 px/mm on the far edge it could not even hold the four corner markers,
+let alone feed the hash. Since 2026-09-19 the arm carries an **InnoMaker
+U20-16MP-AF** (IMX298, 65.8 degrees, MJPG up to 4K) running at 2592x1944, whose
+first aiming run measured **3.20 to 4.18 px/mm**, a card art box 166 to 217px
+wide, which is the design's original assumption back. Focus is still on auto:
+whether it can be locked is the one camera question left before the session.
 
 **Next action:** **task 0.7, run the capture session and label the photos.** It
 is the only remaining input the rest of phase 0 is waiting for: 0.8 can be
@@ -285,13 +282,14 @@ match is much worse than a rejection, since a rejection can ask a human.
         detector can never use, and that has to be found while the pack is still
         on the table.
       - It **measures the pixels per millimetre actually landing on the mat**,
-        from the known 378mm between the marker centres, and warns below 1.0.
-        This is the headline number of the session now that the arm camera is
-        known to be a 0.3MP 110-degree module: 640x480 is the sensor, not a
-        setting, so the ~4.6 px/mm that [4](DESIGN.md#4-physical-setup) assumed
-        is not available and the question is how far short it falls. A rehearsal
+        from the known 378mm between the marker centres, and warns below a
+        configured floor (1.0 at first, 3.0 since the camera change below). It
+        was the headline number of the session while the arm camera was a
+        0.3MP 110-degree module: 640x480 was the sensor, not a setting, so the
+        ~4.6 px/mm that [4](DESIGN.md#4-physical-setup) assumed was not
+        available and the question was how far short it fell. A rehearsal
         against a synthetically warped mat at 640x480, with the mat filling a
-        realistic share of the frame, gives 0.95 to 1.25 px/mm, or a card art
+        realistic share of the frame, gave 0.95 to 1.25 px/mm, or a card art
         box 49 to 65px wide. It also records what the camera negotiated, the
         backend, and optionally every mode the camera claims to have.
 
@@ -304,6 +302,21 @@ match is much worse than a rejection, since a rejection can ask a human.
       runs: the camera's `/dev/video` index moves with the USB port it is
       plugged into, and it enumerated as 0 after a port change, so `video_id`
       is a thing to check rather than a constant.
+
+      **The camera was replaced on the strength of it**, 2026-09-19. The
+      0.3MP camera, aimed as well as it could be, got 1.19 to 1.50 px/mm and
+      could not keep the far corner marker detected, while card art was read
+      as a phantom marker. The replacement, an InnoMaker U20-16MP-AF, first
+      ran at 640x480 because the config still asked for it, and reproduced
+      the same failure from the same parking (0.79 to 1.03 px/mm, phantom ids
+      17 and 37); at 2592x1944 it measured 3.20 to 4.18 px/mm with every
+      marker found in every reading. So the failure was the resolution alone.
+      The capture config now runs 2592x1944 and warns below 3.0 px/mm, with
+      the reasoning in [4](DESIGN.md#4-physical-setup). Two loose ends before
+      the session: lock the autofocus if the camera exposes the control
+      (`v4l2-ctl --list-ctrls`, from `v4l-utils`), and the aim tool's READY
+      still asks for 45% mat coverage, a target set when coverage was the
+      only source of pixels.
 
       **Aiming happens before any of that**, and has its own tool for the same reason:
       `scripts/aim_camera.py`, config-only via `configs/aim_camera.yaml`. It photographs
@@ -333,9 +346,10 @@ match is much worse than a rejection, since a rejection can ask a human.
       is the tool that tunes every threshold in the system.
 - [ ] **0.10 Decision point.** Review accuracy. Settle the open questions in
       [DESIGN.md section 13](DESIGN.md#13-open-questions) that phase 0 can
-      answer empirically: **whether the 0.3MP arm camera resolves a card well
-      enough at all**, and if not whether the answer is an arm-pose sweep or a
-      different camera; whether the 110-degree lens needs calibrating out;
+      answer empirically: **how much resolution recognition really needs**,
+      by downscaling the 2592x1944 photographs until accuracy drops (the
+      0.3MP arm camera this was first asked about was replaced during 0.7, see
+      [4](DESIGN.md#4-physical-setup)); whether the lens needs calibrating out;
       headlight on or off; whether the glare sweep is needed at all;
       inset-crop percentage; hash size; margin threshold; and whether the mat's
       dark field is the right background or a mid-tone colour separates
