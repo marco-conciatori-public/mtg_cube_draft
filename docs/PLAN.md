@@ -48,8 +48,9 @@ about 1.2 px/mm on the far edge it could not even hold the four corner markers,
 let alone feed the hash. Since 2026-09-19 the arm carries an **InnoMaker
 U20-16MP-AF** (IMX298, 65.8 degrees, MJPG up to 4K) running at 2592x1944, whose
 first aiming run measured **3.20 to 4.18 px/mm**, a card art box 166 to 217px
-wide, which is the design's original assumption back. Focus is still on auto:
-whether it can be locked is the one camera question left before the session.
+wide, which is the design's original assumption back. Focus stays on autofocus
+by decision, since a hand-tuned value would only suit one parking of the robot
+([4](DESIGN.md#4-physical-setup)).
 
 **Next action:** **task 0.7, run the capture session and label the photos.** It
 is the only remaining input the rest of phase 0 is waiting for: 0.8 can be
@@ -312,10 +313,11 @@ match is much worse than a rejection, since a rejection can ask a human.
       17 and 37); at 2592x1944 it measured 3.20 to 4.18 px/mm with every
       marker found in every reading. So the failure was the resolution alone.
       The capture config now runs 2592x1944 and warns below 3.0 px/mm, with
-      the reasoning in [4](DESIGN.md#4-physical-setup). Two loose ends before
-      the session: lock the autofocus if the camera exposes the control
-      (`v4l2-ctl --list-ctrls`, from `v4l-utils`), and the aim tool's READY
-      still asks for 45% mat coverage, a target set when coverage was the
+      the reasoning in [4](DESIGN.md#4-physical-setup). The camera exposes a
+      manual focus, and it stays on autofocus anyway: a value tuned by hand
+      suits one parking, and the robot will not be parked the same way twice
+      (also [4](DESIGN.md#4-physical-setup)). One loose end: the aim tool's
+      READY still asks for 45% mat coverage, a target set when coverage was the
       only source of pixels.
 
       **Aiming happens before any of that**, and has its own tool for the same reason:
@@ -370,7 +372,9 @@ Recognition running on real hardware, with output to the GUI. No picking yet.
       Disable drive motors while in this mode.
 - [ ] 1.5 Frame capture and the adaptive glare sweep: centre pose first, arm
       moves left and right only if cards are unresolved, best-of per card in mat
-      coordinates.
+      coordinates. At every pose, a frame only counts once the sharpness over
+      the mat has stopped changing, since autofocus is left on and must not be
+      caught mid-move ([DESIGN 4](DESIGN.md#4-physical-setup)).
 - [ ] 1.6 GUI overlay: captured frame with boxed cards, predicted names,
       confidence, and unresolved cards clearly flagged.
 - [ ] 1.7 **Enrollment mode.** Scan the physical cube in batches of 30 to 40 and

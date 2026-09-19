@@ -287,6 +287,25 @@ small can never be upscaled. The narrower lens also works from a normal
 distance and bows straight lines far less. The pose sweep and the RDK X3's
 camera remain options, now without a reason to take them.
 
+**Focus stays on auto, deliberately.** The new camera does expose a manual
+focus (0 to 800), and locking it was considered and rejected. A focus value
+tuned by hand is right for one distance to the mat, and the robot will be parked
+a little differently at every draft, by someone with no way to run a focus
+sweep. That is the general rule, and focus is only its latest case: **nothing
+may need calibrating per setup.** The homography absorbs angle, distance and
+height from the markers in every frame, the px/mm is measured rather than
+assumed, exposure and white balance are left automatic, and autofocus puts focus
+in the same category. (Calibrating per *camera*, once, such as a lens
+undistortion in [13](#13-open-questions), is a different thing and stays
+allowed.) Precision is not what recognition needs anyway: the hash sees a card
+art box of about 200px reduced to 16x16, and 0.6 measured a blur at 0 to 4 bits
+against a 46-bit worst-case separation. What would hurt is a frame caught while
+the lens is still moving, which belongs to capture (task 1.5): wait until the
+sharpness over the mat stops changing before a frame counts. If 0.9 still shows
+soft frames, most likely the dim ones where phase detection struggles, the next
+step is an automatic focus sweep that the robot runs itself on entering drafting
+mode, never a number typed into a config.
+
 ### 4.1 The printed mat and its geometry artifact
 
 The mat is generated, not drawn by hand, by `offline/generate_mat.py` from
