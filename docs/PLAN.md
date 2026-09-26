@@ -356,9 +356,11 @@ match is much worse than a rejection, since a rejection can ask a human.
       [DESIGN.md section 2](DESIGN.md#2-recognition-approach): ArUco to
       homography to rectify to contours to quads to warp to inset crop to hash
       to nearest-neighbour, with a margin threshold and explicit rejection.
-      The ArUco step accepts only the four ids `mat_geometry.toml` names: card
-      art decoded as a stray valid id in three separate aiming runs, so a count
-      of four markers proves nothing on its own.
+      The ArUco step accepts only the four ids `mat_geometry.toml` names, and
+      treats an id found twice as not found at all: card art decoded as a stray
+      valid id in every aiming run of 0.7, so a count of four markers proves
+      nothing on its own, and a phantom wearing a mat id would otherwise put a
+      corner of the mat on a card.
 - [ ] **0.9 Test harness.** Score top-1 accuracy over the labelled photos.
       Report per-card match distance and margin, and write annotated output
       images (boxes plus predicted names plus confidence) for eyeballing. This

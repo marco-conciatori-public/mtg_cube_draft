@@ -34,7 +34,13 @@ Pipeline:
    a card's art decodes as some other valid `DICT_4X4_50` id often enough to
    have happened twice while aiming for 0.7 (ids 17 and 37, at both resolutions
    tried), so "four markers were found" is never the same question as "the mat
-   was found".
+   was found". The phantom flickers in and out from frame to frame while the
+   mat's own four sit still, which is what a decode on the edge of the error
+   correction looks like, and is also what a multi-frame capture could vote out
+   if it ever had to. The case that would actually hurt is a phantom landing on
+   one of the four ids the mat uses, roughly a one in twelve chance per phantom
+   if they fall anywhere among the 50. **A duplicated id therefore counts as not
+   found**: one of the two is a card, and nothing in the picture says which.
 2. Find card quadrilaterals with plain OpenCV (adaptive threshold, contours,
    `approxPolyDP` for 4-corner shapes, filter by area and by the ~0.72 card
    aspect ratio).
