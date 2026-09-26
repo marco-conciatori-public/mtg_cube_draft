@@ -320,6 +320,15 @@ match is much worse than a rejection, since a rejection can ask a human.
       READY still asks for 45% mat coverage, a target set when coverage was the
       only source of pixels.
 
+      **Run without the headlight shots**, 2026-09-26: `include_headlight_shots`
+      in the capture config is false, so the session is the 13 shots of the 20
+      that need no headlight, every layout still among them. The headlight is
+      switched by hand on the RDK X3, seven times mid-session, and the question
+      it answers (headlight on or off for the wide shot, in
+      [DESIGN 13](DESIGN.md#13-open-questions)) is not on the critical path:
+      it can be a short second run into the same session folder with the flag
+      set true, which is why the flag filters the plan rather than editing it.
+
       **Aiming happens before any of that**, and has its own tool for the same reason:
       `scripts/aim_camera.py`, config-only via `configs/aim_camera.yaml`. It photographs
       nothing and writes nothing, and shows the measurements live as instructions rather
