@@ -30,7 +30,11 @@ Pipeline:
 
 1. Locate the mat via its ArUco corner markers, compute the image-to-mat
    homography, and rectify to a flat top-down view. Everything outside the mat
-   is discarded.
+   is discarded. **Only the four ids the geometry artifact names are accepted:**
+   a card's art decodes as some other valid `DICT_4X4_50` id often enough to
+   have happened twice while aiming for 0.7 (ids 17 and 37, at both resolutions
+   tried), so "four markers were found" is never the same question as "the mat
+   was found".
 2. Find card quadrilaterals with plain OpenCV (adaptive threshold, contours,
    `approxPolyDP` for 4-corner shapes, filter by area and by the ~0.72 card
    aspect ratio).
@@ -275,12 +279,13 @@ the mat (id 17). It was replaced with an **InnoMaker U20-16MP-AF** (1/2.8"
 IMX298, 65.8 degrees horizontal, phase detection autofocus, MJPG up to 4K). The
 new camera then gave a clean controlled comparison, same camera and same
 parking with only the resolution changed: left at 640x480 it reproduced the
-failure exactly (0.79 to 1.03 px/mm, marker 0 flickering in and out, phantom
-ids 17 and 37), and at 2592x1944 it measured **3.20 to 4.18 px/mm** with all
-four markers found in every reading and no phantoms, a card art box 166 to
-217px wide, with the mat at only 28% of the frame. So the failure was the
-resolution and nothing else, and the original assumption above is restored by
-hardware. 2592x1944 because it is 4:3 like the sensor, so the whole field of
+failure exactly (0.79 to 1.03 px/mm, marker 0 flickering in and out), and at
+2592x1944 it measured **3.20 to 4.18 px/mm**, with all four markers found in
+every reading, from the same spot. Aimed properly afterwards, at 48% mat
+coverage, the parked view reads **4.00 to 5.34 px/mm**: a card art box 208 to
+278px wide and a corner marker about 72px. So the failure was the resolution
+and nothing else, and the ~4.6 px/mm the design assumed is not merely restored
+but passed. 2592x1944 because it is 4:3 like the sensor, so the whole field of
 view is kept, and because photographs taken that large can be downscaled later
 to find out how little resolution recognition really needs, where one taken too
 small can never be upscaled. The narrower lens also works from a normal
@@ -577,7 +582,7 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
   coordinates.
 - **Which camera, given [4](#4-physical-setup)?** **Answered 2026-09-19:** a
   better USB camera on the arm, an InnoMaker U20-16MP-AF at 2592x1944, measured
-  at 3.20 to 4.18 px/mm on its first aiming run. The robot's 0.3MP camera could
+  at 4.00 to 5.34 px/mm on the mat once parked. The robot's 0.3MP camera could
   not hold the mat's corner markers, and the RDK X3's internal one, fixed to the
   chassis and on the other board, was never needed. What stays open is how much
   of that resolution recognition actually uses, which 0.10 answers by

@@ -46,10 +46,11 @@ degrees, confirmed by its mode probe on 2026-09-07), and aiming it at the mat
 for 0.7 settled the question [4](DESIGN.md#4-physical-setup) had left open: at
 about 1.2 px/mm on the far edge it could not even hold the four corner markers,
 let alone feed the hash. Since 2026-09-19 the arm carries an **InnoMaker
-U20-16MP-AF** (IMX298, 65.8 degrees, MJPG up to 4K) running at 2592x1944, whose
-first aiming run measured **3.20 to 4.18 px/mm**, a card art box 166 to 217px
-wide, which is the design's original assumption back. Focus stays on autofocus
-by decision, since a hand-tuned value would only suit one parking of the robot
+U20-16MP-AF** (IMX298, 65.8 degrees, MJPG up to 4K) running at 2592x1944. Parked
+and aimed, with the mat filling 48% of the frame, it reads **4.00 to 5.34 px/mm**
+and a card art box 208 to 278px wide, which is better than the ~4.6 px/mm the
+design assumed in the first place. Focus stays on autofocus by decision,
+since a hand-tuned value would only suit one parking of the robot
 ([4](DESIGN.md#4-physical-setup)).
 
 **Next action:** **task 0.7, run the capture session and label the photos.** It
@@ -310,8 +311,12 @@ match is much worse than a rejection, since a rejection can ask a human.
       as a phantom marker. The replacement, an InnoMaker U20-16MP-AF, first
       ran at 640x480 because the config still asked for it, and reproduced
       the same failure from the same parking (0.79 to 1.03 px/mm, phantom ids
-      17 and 37); at 2592x1944 it measured 3.20 to 4.18 px/mm with every
-      marker found in every reading. So the failure was the resolution alone.
+      17 and 37); at 2592x1944, from that same spot, it measured 3.20 to 4.18
+      px/mm with every marker found in every reading, and 4.00 to 5.34 px/mm
+      once properly aimed at 48% mat coverage. So the failure was the
+      resolution alone. The phantom ids were not: one came back at 2592x1944,
+      so they are card art decoding as a valid marker, which is
+      [2](DESIGN.md#2-recognition-approach)'s problem and not the camera's.
       The capture config now runs 2592x1944 and warns below 3.0 px/mm, with
       the reasoning in [4](DESIGN.md#4-physical-setup). The camera exposes a
       manual focus, and it stays on autofocus anyway: a value tuned by hand
@@ -351,6 +356,9 @@ match is much worse than a rejection, since a rejection can ask a human.
       [DESIGN.md section 2](DESIGN.md#2-recognition-approach): ArUco to
       homography to rectify to contours to quads to warp to inset crop to hash
       to nearest-neighbour, with a margin threshold and explicit rejection.
+      The ArUco step accepts only the four ids `mat_geometry.toml` names: card
+      art decoded as a stray valid id in three separate aiming runs, so a count
+      of four markers proves nothing on its own.
 - [ ] **0.9 Test harness.** Score top-1 accuracy over the labelled photos.
       Report per-card match distance and margin, and write annotated output
       images (boxes plus predicted names plus confidence) for eyeballing. This
