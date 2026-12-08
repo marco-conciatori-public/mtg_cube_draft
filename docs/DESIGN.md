@@ -15,7 +15,7 @@ Loop, from the robot's point of view:
 2. A human presses a button to signal "look and choose".
 3. The robot recognises every card on the mat.
 4. The robot picks one, using its pool and the draft state as context.
-5. The robot announces the pick out loud (TTS) and highlights it on the GUI.
+5. The robot announces the pick out loud (TTS) and highlights it on the touch panel.
 6. Humans move the physical cards. The robot never touches a card.
 
 Non-goals: the robot does not shuffle, deal, pass, or build a deck. It only
@@ -216,9 +216,10 @@ photographs, where glare, angle and focus have yet to be paid for.
 - **Robot on the draft table**, or on a box on the table if the on-table view
   angle turns out too shallow. Aim for **45 degrees or steeper** from
   horizontal; shallow angles make cards visually overlap and squash the art.
-- **Drive motors disabled while in drafting mode.** A wheeled robot sitting on a
-  table next to a few hundred euro of cardboard is a bad combination with a
-  stray joystick input.
+- **Drive motors disabled while drafting.** A wheeled robot sitting on a table
+  next to a few hundred euro of cardboard is a bad combination with a stray
+  joystick input. It comes with entering the drafting sub-mode, see
+  [10.3](#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode).
 - **A3 landscape mat.** Fifteen sleeved cards in a 5x3 grid with small gaps is
   about 370x285mm. A3 is 420x297mm, and A3 printing is easy.
 - **Dark matte surface**, so card edges pop by contrast.
@@ -407,7 +408,10 @@ Priority order:
 1. **Speak the card name (TTS).** Unambiguous, zero calibration, reuses the
    existing audio bridge. Primary signal.
 2. **Highlight the chosen card on the GUI.** This is the debugging view from day
-   one anyway.
+   one anyway. The GUI in question is the **touch panel** on the Jetson, which
+   is always on and sits beside the camera, rather than the RDK X3's desktop
+   GUI, which its headless app only shows when toggled (decided 2026-12-08). The
+   panel is also where the "look and choose" trigger goes.
 3. **Point with the arm.** Added last, as theatre. Needs hand-eye calibration
    plus enough accuracy to disambiguate cards ~7cm apart, which a hobby 6-DOF
    arm will fight. If the point is a few cm off, the spoken name still resolves
@@ -456,12 +460,14 @@ Three pieces, mirroring the existing `robot_link` pattern:
 | Where | What |
 |---|---|
 | **This repo** (`mtg_cube_draft`) | Database builder, card detection and matching, draft state machine, pick engine. Pure Python plus OpenCV, no robot imports, own tests and sample images. |
-| **Jetson repo** (`voice_robot_interaction`) | Thin adapter: grab arm camera frames, drive the pose sweep, call the library, send the result over the link. |
-| **Robot repo** (`yahboom_rdk_x3_robot`) | Drafting mode / sub-mode, button handling, TTS announcement, GUI overlay, later arm pointing. |
+| **Jetson repo** (`voice_robot_interaction`) | Thin adapter: own the arm camera while drafting, drive the pose sweep, call the library, show the overlay and the trigger on the touch panel, send the result over the link. |
+| **Robot repo** (`yahboom_rdk_x3_robot`) | The drafting sub-mode of the autonomous mode ([10.3](#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)), motors off while in it, TTS playback, later arm pointing. |
 
 Consumed as a **git submodule**, same as `robot_link`, for consistency with the
 existing pattern. New message types (`pack_recognized`, `pick_made`, and so on)
-belong in `robot_link.protocol`, since both computers need them.
+belong in `robot_link`, since both computers need them, placed the way that
+package is laid out by then: as of December 2026 the command channel's messages
+are in `protocol.py` and the touch panel's in `panel.py`.
 
 ### 10.1 Internal split: `offline/` vs `runtime/`
 
@@ -481,38 +487,72 @@ stricter `runtime/` rules, since both halves import them.
 
 ### 10.2 Which board runs the recognition
 
-**Undecided, and deliberately reversible.** The arm camera is on the Jetson, but
-its frames are **already relayed to the RDK X3** on port 65433 via
-`arm_camera_relay.py`, so either board can run the CV with no new transport
-work. Keeping `runtime/` strictly board-agnostic means the decision is a
-one-line import change, to be made later by benchmark and by Python version
-(see below).
-
-Inputs to that decision, none of them yet resolved:
+**Expected to be the Jetson, still to be confirmed by benchmark in task 1.1.**
+This was left open at first, when the inputs pointed different ways. By December
+2026 every one of them points at the Jetson:
 
 | Factor | Favours |
 |---|---|
-| Camera is physically attached there | Jetson |
+| Camera is physically attached there, so full-resolution frames need no transport | Jetson |
 | Faster CPU | Jetson |
-| Python version (Jetson may be stuck on 3.6) | RDK X3 |
+| Python version: the Jetson runs 3.12 since its reinstall, the RDK X3 is on 3.8 ([11](#11-tooling-and-python-versions)) | Jetson |
+| The touch panel, where the overlay and the trigger go ([7](#7-signalling-the-pick)), is attached there | Jetson |
 | Coral USB Accelerator is plugged in there | RDK X3, but only if [2.4](#24-plan-b-if-phash-fails-the-phase-0-gate) is ever needed |
-| Frames already arrive over the existing relay | neither, it is free on both |
 
-For the primary pHash pipeline none of this is load-bearing: the work is a few
-milliseconds of DCT per card and either board can do it. Decide by measurement
-in task 1.1, not in advance.
+The original case for the RDK X3 rested on the arm camera's frames being
+"already relayed" there on port 65433. That no longer holds: the relay only runs
+while the RDK X3's ROS2/VR connection is switched on, which is off at every
+start, and it carries the Jetson app's 640x480 JPEGs, a quarter of the width
+recognition is planned around. Running on the RDK X3 would mean building a new
+full-resolution transport, for no gain.
+
+`runtime/` stays board-agnostic anyway, so the decision is still a one-line
+import change if 1.1 turns up a surprise. For the primary pHash pipeline none of
+this is load-bearing: the work is a few milliseconds of DCT per card.
+
+### 10.3 Drafting is an exclusive sub-mode of the autonomous mode
+
+**Decided 2026-12-08.** Drafting is entered as a sub-mode of the robot's
+autonomous mode (`MODE_AUTONOMOUS_VISION` on the RDK X3 today), and while in it
+the drafting pipeline **has the robot to itself**. Entering the sub-mode
+reserves the arm camera, switches the drive motors off, and starts everything a
+pick needs (camera open at full resolution, hash database loaded, draft state
+restored), and all of it stays up until the sub-mode is left.
+
+Nothing else is expected to keep working alongside it. Nobody drives the robot
+or runs the vision tracking during a draft, so supporting that would be
+complexity spent on a case that does not happen. Concretely:
+
+- **The camera is not shared.** The Jetson app opens the arm camera on demand
+  (640x480 at 5 fps, closed after 30 s idle, about 2 s to reopen), for voice
+  requests and the VR stream. Drafting does not go through that or negotiate
+  with it: it takes the device at 2592x1944 for the whole sub-mode and gives it
+  back on leaving. No per-request resolution switch, no sharing protocol.
+- **Start-up is paid once.** The reopen, the autofocus settling and the database
+  load happen on entering, not per pick, so a pick costs capture plus
+  recognition, which is what keeps the draft pacing risk in PLAN manageable.
+- **Motors off** is part of entering the sub-mode, which is how the requirement
+  in [4](#4-physical-setup) is met.
 
 ## 11. Tooling and Python versions
 
 **uv on the PC.** New standalone repo, no legacy, clean wheels for every
 dependency (numpy, opencv, imagehash, requests).
 
-But uv governs the PC only, and **will not govern the robot**. Both target
-boards are ARM with old, pinned, system-level Python: the RDK X3 is Ubuntu 20.04
-/ Python 3.8, and the Jetson Nano on JetPack 4.6 is Ubuntu 18.04 / Python 3.6.
-On the robot the **system OpenCV build** is wanted (vendor-provided, potentially
-CUDA-linked on the Jetson), not a pip wheel. Fighting uv into that environment
-is not worth it.
+This section was written when both boards were assumed to be stuck on old
+system Python: the RDK X3 is Ubuntu 20.04 / Python 3.8 with a vendor OpenCV,
+and the Jetson Nano on JetPack 4.6 is Ubuntu 18.04 / Python 3.6. **The Jetson
+half of that is out of date.** Since its reinstall in December 2026 the Jetson
+repo runs from a uv venv on **CPython 3.12** with **`opencv-python` 5.1** from
+pip (`docs/jetson_setup.md` in `voice_robot_interaction`); the system 3.6 and its
+broken vendor OpenCV are no longer used for anything. The RDK X3 is unchanged.
+
+The rules below stand until task 1.1 confirms which board runs `runtime/`
+([10.2](#102-which-board-runs-the-recognition)), because keeping them costs
+little and dropping them early would be hard to undo. If 1.1 confirms the
+Jetson, two of them are revisited there: the **py38 floor** could rise to the
+Jetson's 3.12, and the **OpenCV `<5` pin** should follow the Jetson's major
+version instead of the RDK X3's.
 
 Consequences, all already reflected above:
 
@@ -540,14 +580,16 @@ Consequences, all already reflected above:
 - **Treat OpenCV as assumed-present at runtime**: declared as a dependency for
   PC development, simply imported on the robot against the system build. Same
   pattern the existing robot code uses for the hobot libraries. Pinned `<5` on
-  the PC, since the boards will be on OpenCV 4.x for their whole life and
-  developing against 5 would mean writing code the target cannot run.
+  the PC, on the assumption that the boards would stay on OpenCV 4.x for their
+  whole life and that developing against 5 would mean writing code the target
+  cannot run. The Jetson has since moved to 5.1, so this pin is one of the two
+  rules 1.1 revisits.
 - Commit `uv.lock`, but understand it is for PC reproducibility only. The robot
   never reads it, so modern pins cannot conflict with the boards' interpreters.
 
-If the Jetson turns out to be stuck on Python 3.6 (no dataclasses, no f-string
-`=`, no walrus), that is a painful floor. In that case run the recogniser on the
-RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-recognition).
+The original worry here, that a Jetson stuck on Python 3.6 would force the
+recogniser onto the RDK X3, is gone: the Jetson is now the newer of the two
+interpreters. See [10.2](#102-which-board-runs-the-recognition).
 
 ## 12. Conventions inherited from the robot project
 
@@ -595,8 +637,10 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
   downscaling the 0.7 photographs.
 - Dragon Shield **Matte** or **Classic**? Decides how much the glare sweep
   matters.
-- What Python version does the Jetson repo target? Sets the runtime floor and
-  may decide [10.2](#102-which-board-runs-the-recognition).
+- ~~What Python version does the Jetson repo target?~~ **Answered December
+  2026:** CPython 3.12 in a uv venv, since the Jetson's reinstall
+  ([11](#11-tooling-and-python-versions)). It no longer argues for the RDK X3
+  in [10.2](#102-which-board-runs-the-recognition).
 - Headlight on or off for the wide shot?
 - **Is a dark field actually the right background?** [4](#4-physical-setup) picks
   it so card edges pop by contrast, but the contour stage sees a modern card's
@@ -614,6 +658,13 @@ RDK X3 instead and keep the floor at 3.8. See [10.2](#102-which-board-runs-the-r
   `DetectorParameters_create` API, a small compat shim, or a newer OpenCV
   installed from a wheel. Development is on 4.13. Settle this before writing the
   ArUco code in task 0.8.
+
+  **Answered for the Jetson, December 2026:** `opencv-python` 5.1 from pip.
+  ArUco has been part of the main package since 4.7, so the contrib build is not
+  needed and the modern `ArucoDetector` API is available on both the Jetson and
+  the PC. 0.8 uses that API. It still has to be confirmed on the robot itself,
+  which the aim tool does before the 0.7 session. The RDK X3's version only
+  matters if 1.1 overturns [10.2](#102-which-board-runs-the-recognition).
 
 ## 14. References
 

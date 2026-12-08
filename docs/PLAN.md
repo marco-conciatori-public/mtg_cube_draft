@@ -53,8 +53,26 @@ design assumed in the first place. Focus stays on autofocus by decision,
 since a hand-tuned value would only suit one parking of the robot
 ([4](DESIGN.md#4-physical-setup)).
 
-**Next action:** **task 0.7, run the capture session and label the photos.** It
-is the only remaining input the rest of phase 0 is waiting for: 0.8 can be
+**The robot moved on while this was paused** (late September to December 2026),
+and the plan was reviewed against it on 2026-12-08. Nothing done is invalidated,
+since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
+
+- The Jetson was reinstalled and runs a uv venv on **Python 3.12 with
+  `opencv-python` 5.1**, no longer an old system Python, so the recognition is
+  now expected to run there ([DESIGN 10.2](DESIGN.md#102-which-board-runs-the-recognition),
+  [11](DESIGN.md#11-tooling-and-python-versions)).
+- **Drafting will be a sub-mode of the autonomous mode** that has the robot to
+  itself: camera reserved, motors off, everything started on entering and kept
+  up until leaving, with no driving or vision tracking alongside
+  ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)).
+- A **touch panel** on the Jetson now exists, and is where the trigger and the
+  overlay go ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
+
+Phase 1 is reworded accordingly; phases 0 and 2 to 5 stand.
+
+**Next action:** **task 0.7, run the capture session and label the photos**,
+after the short check on the reinstalled Jetson that its entry now opens with.
+It is the only remaining input the rest of phase 0 is waiting for: 0.8 can be
 written blind, but nothing it produces can be judged without real photographs,
 and 0.9 and 0.10 are entirely about measuring against them. 0.8 also already has
 half its work done, since the normalization and hashing it needs are in
@@ -265,6 +283,21 @@ match is much worse than a rejection, since a rejection can ask a human.
       preferred since that is the deployment condition, but a phone is fine to
       unblock. Label them (list of card names per photo).
 
+      **Check first, since the Jetson was reinstalled** (December 2026, now
+      Python 3.12 and `opencv-python` 5.1 in a uv venv) and neither tool below
+      has run on it since:
+
+      - Run `scripts/aim_camera.py` before anything else. If it warns that
+        this OpenCV has no working `cv2.aruco`, the marker, coverage and px/mm
+        checks are off for the whole session. ArUco has been in the main
+        `opencv-python` package since 4.7, so it should work; the capture
+        config's comment that it needs the contrib build dates from the old
+        setup.
+      - Check `video_id` again, since it moves with the USB port.
+      - Stop the Jetson main app if it is running. It now opens the camera
+        only on demand, but a voice request or the VR stream would still
+        collide with the capture.
+
       **The tool for it is written**, and it lives in the Jetson repo rather than
       here, because that is where the arm camera is attached:
       `scripts/capture_mat_photos.py` in `voice_robot_interaction`, config-only
@@ -360,7 +393,10 @@ match is much worse than a rejection, since a rejection can ask a human.
       treats an id found twice as not found at all: card art decoded as a stray
       valid id in every aiming run of 0.7, so a count of four markers proves
       nothing on its own, and a phantom wearing a mat id would otherwise put a
-      corner of the mat on a card.
+      corner of the mat on a card. It uses the modern `cv2.aruco.ArucoDetector`
+      API, which the PC (4.13) and the Jetson (5.1) both have; only an RDK X3
+      outcome at 1.1 would call for the legacy one
+      ([DESIGN 13](DESIGN.md#13-open-questions)).
 - [ ] **0.9 Test harness.** Score top-1 accuracy over the labelled photos.
       Report per-card match distance and margin, and write annotated output
       images (boxes plus predicted names plus confidence) for eyeballing. This
@@ -378,24 +414,45 @@ match is much worse than a rejection, since a rejection can ask a human.
 
 ## Phase 1: recognition on the robot
 
-Recognition running on real hardware, with output to the GUI. No picking yet.
+Recognition running on real hardware, with output to the touch panel. No
+picking yet.
 
-- [ ] 1.1 Decide which board runs the CV (see
-      [DESIGN.md 10.2](DESIGN.md#102-which-board-runs-the-recognition)). Check
-      the Jetson repo's Python version, benchmark both boards.
-- [ ] 1.2 Wire `runtime/` into the chosen board as a git submodule.
-- [ ] 1.3 New message types in `robot_link.protocol` (`pack_recognized`, and so
-      on). Commit and push in `robot_link`, then bump the submodule pointer in
-      both robot repos.
-- [ ] 1.4 Drafting mode / sub-mode in the robot app, with the trigger button.
-      Disable drive motors while in this mode.
+Reworded on 2026-12-08, after the robot code moved on during the pause: the
+Jetson's Python and OpenCV, the drafting sub-mode and the touch panel. The
+reasoning is in [DESIGN 7](DESIGN.md#7-signalling-the-pick),
+[10.2](DESIGN.md#102-which-board-runs-the-recognition),
+[10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)
+and [11](DESIGN.md#11-tooling-and-python-versions).
+
+- [ ] 1.1 **Confirm the Jetson runs the CV**, as
+      [DESIGN 10.2](DESIGN.md#102-which-board-runs-the-recognition) now
+      expects, by timing the full pipeline on it at 2592x1944. Then settle the
+      two rules [DESIGN 11](DESIGN.md#11-tooling-and-python-versions) left for
+      this point: whether `runtime/` keeps the py38 floor, and which OpenCV
+      major version the PC pins.
+- [ ] 1.2 Wire `runtime/` into the Jetson repo as a git submodule. Its uv venv
+      already has numpy and OpenCV.
+- [ ] 1.3 New message types in `robot_link` (entering and leaving the drafting
+      sub-mode, `pack_recognized`, and so on), placed the way the package is
+      laid out by then: command channel messages in `protocol.py`, anything
+      the touch panel shows or sends in `panel.py`. Commit and push in
+      `robot_link`, then bump the submodule pointer in both robot repos.
+- [ ] 1.4 **Drafting sub-mode of the autonomous mode**, exclusive
+      ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)).
+      Entering it switches the drive motors off, has the Jetson take the arm
+      camera at 2592x1944 and load the hash database and draft state, and all
+      of it stays up until the sub-mode is left, when the camera goes back to
+      the Jetson app. No support for driving, vision tracking or the app's
+      on-demand camera alongside it. The "look and choose" trigger is a button
+      on the touch panel.
 - [ ] 1.5 Frame capture and the adaptive glare sweep: centre pose first, arm
       moves left and right only if cards are unresolved, best-of per card in mat
       coordinates. At every pose, a frame only counts once the sharpness over
       the mat has stopped changing, since autofocus is left on and must not be
-      caught mid-move ([DESIGN 4](DESIGN.md#4-physical-setup)).
-- [ ] 1.6 GUI overlay: captured frame with boxed cards, predicted names,
-      confidence, and unresolved cards clearly flagged.
+      caught mid-move ([DESIGN 4](DESIGN.md#4-physical-setup)). The camera is
+      already open and settled from 1.4, so a pick pays for none of that.
+- [ ] 1.6 Overlay on the touch panel: captured frame with boxed cards,
+      predicted names, confidence, and unresolved cards clearly flagged.
 - [ ] 1.7 **Enrollment mode.** Scan the physical cube in batches of 30 to 40 and
       report only the unmatched cards. Hand-label those and append them to the
       database. See [DESIGN.md 3.1](DESIGN.md#31-enrollment-pass). This is the
@@ -410,7 +467,7 @@ Recognition running on real hardware, with output to the GUI. No picking yet.
       pack, plus a small colour-commitment bonus from the pool.
 - [ ] 2.3 [M] Produce the pick-order ratings for the cube.
 - [ ] 2.4 Announce the pick by TTS over the existing audio bridge (port 65435).
-- [ ] 2.5 Highlight the chosen card in the GUI overlay.
+- [ ] 2.5 Highlight the chosen card in the touch panel overlay.
 - [ ] 2.6 Refuse-to-guess path: speak "I can't read the card on the left"
       instead of picking blind.
 
@@ -421,8 +478,8 @@ Recognition running on real hardware, with output to the GUI. No picking yet.
       means a new pack), plus an explicit long-press for "new draft".
 - [ ] 3.3 Singleton constraints fed back into recognition: exclude already-drafted
       cards from the candidate set, forbid duplicates within a pack.
-- [ ] 3.4 Correction path: a "that's wrong" input that re-runs recognition or
-      lets a human fix the pool.
+- [ ] 3.4 Correction path: a "that's wrong" input (a touch panel button)
+      that re-runs recognition or lets a human fix the pool.
 - [ ] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.
 
 ## Phase 4: real draft bot
