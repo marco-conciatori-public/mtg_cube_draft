@@ -4,8 +4,16 @@ Phased implementation plan. This document is the "where are we". Update the
 status block and tick boxes as work lands. For the "why" behind these choices,
 see [DESIGN.md](DESIGN.md).
 
-Tasks marked **[M]** need Marco to do something physical (print, photograph,
-check hardware). Everything else is code.
+Tasks marked **[M]** need Marco to do something physical (print, lay out cards,
+change the lighting). Everything else is code, or commands on the robot, which
+Claude runs itself over SSH since 2026-12-08: the RDK X3 at `root@192.168.1.10`,
+the Jetson at `jetson@192.168.1.6` or through the RDK X3 with
+`-J root@192.168.1.10 jetson@192.168.10.10` (addresses from
+`docs/jetson_setup.md` in `voice_robot_interaction`). That covers checks,
+benchmarks, restarting apps, deploying and copying files off the boards. Moving
+the arm also needs Marco to be at the robot. The robot usually sits on a base
+that keeps its wheels off the ground, so arm tests are reasonably safe there, but
+cards or a hand can still be in the way.
 
 ---
 
@@ -68,10 +76,18 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 - A **touch panel** on the Jetson now exists, and is where the trigger and the
   overlay go ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
 
-Phase 1 is reworded accordingly; phases 0 and 2 to 5 stand.
+- **Claude can now reach both boards over SSH** (see the top of this file), so
+  the robot-side steps that are only commands are no longer Marco's: the
+  checks before 0.7, driving the capture session itself, copying the photos
+  to the PC, and in phase 1 the benchmark, deployment and integration runs.
 
-**Next action:** **task 0.7, run the capture session and label the photos**,
-after the short check on the reinstalled Jetson that its entry now opens with.
+Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
+physical; the rest of phases 0 and 2 to 5 stand.
+
+**Next action:** **task 0.7.** First the checks on the reinstalled Jetson that
+its entry opens with, which Claude runs over SSH as soon as the robot is
+charged. Then the capture session, driven by Claude over SSH while Marco lays
+out the cards and changes the light, then labelling.
 It is the only remaining input the rest of phase 0 is waiting for: 0.8 can be
 written blind, but nothing it produces can be judged without real photographs,
 and 0.9 and 0.10 are entirely about measuring against them. 0.8 also already has
@@ -79,8 +95,8 @@ half its work done, since the normalization and hashing it needs are in
 `runtime/` from 0.6; what remains there is the geometry, ArUco to homography to
 contours to quads to warp.
 
-**Blocked on:** nothing. 0.7 is Marco's to run, and 0.8 can be written in
-parallel with it.
+**Blocked on:** the robot charging, for the checks. The session needs Marco at
+the table for the cards, and 0.8 can be written in parallel with it.
 
 ---
 
@@ -283,9 +299,24 @@ match is much worse than a rejection, since a rejection can ask a human.
       preferred since that is the deployment condition, but a phone is fine to
       unblock. Label them (list of card names per photo).
 
+      **Who does what, since SSH access (2026-12-08).** The [M] is now only the
+      physical half: laying out each layout's cards, changing the lighting, and
+      checking the labels. Claude runs the rest over SSH: the checks below, the
+      aim tool, the capture script itself (it is driven from its prompt, so a
+      plain SSH session is enough), the retake decisions from each shot's
+      measurements, and copying each run into `data/photos/` on the PC.
+
+      **Labels drafted by Claude, checked by Marco.** At 4 to 5 px/mm the card
+      names should be legible, so Claude reads them off the photographs and
+      writes each `layout_NN.cards.txt`, and Marco checks every list against
+      the cards on the table. Reading names this way is independent of the
+      matcher being tested, so it does not bias the score; but a misread name
+      that slips through becomes a wrong answer key, which is why the check is
+      not optional.
+
       **Check first, since the Jetson was reinstalled** (December 2026, now
       Python 3.12 and `opencv-python` 5.1 in a uv venv) and neither tool below
-      has run on it since:
+      has run on it since. All of these are Claude's, over SSH:
 
       - Run `scripts/aim_camera.py` before anything else. If it warns that
         this OpenCV has no working `cv2.aruco`, the marker, coverage and px/mm
@@ -426,12 +457,16 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 
 - [ ] 1.1 **Confirm the Jetson runs the CV**, as
       [DESIGN 10.2](DESIGN.md#102-which-board-runs-the-recognition) now
-      expects, by timing the full pipeline on it at 2592x1944. Then settle the
+      expects, by timing the full pipeline on it at 2592x1944, on the 0.7
+      photographs copied back to it, so no cards are needed. While at it,
+      record the RDK X3's Python and OpenCV versions, which
+      [DESIGN 13](DESIGN.md#13-open-questions) still lists as unchecked. Then settle the
       two rules [DESIGN 11](DESIGN.md#11-tooling-and-python-versions) left for
       this point: whether `runtime/` keeps the py38 floor, and which OpenCV
       major version the PC pins.
 - [ ] 1.2 Wire `runtime/` into the Jetson repo as a git submodule. Its uv venv
-      already has numpy and OpenCV.
+      already has numpy and OpenCV. Deploying is a `git pull` on the Jetson
+      plus running the tests there with its own interpreter, both over SSH.
 - [ ] 1.3 New message types in `robot_link` (entering and leaving the drafting
       sub-mode, `pack_recognized`, and so on), placed the way the package is
       laid out by then: command channel messages in `protocol.py`, anything
@@ -450,13 +485,17 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       coordinates. At every pose, a frame only counts once the sharpness over
       the mat has stopped changing, since autofocus is left on and must not be
       caught mid-move ([DESIGN 4](DESIGN.md#4-physical-setup)). The camera is
-      already open and settled from 1.4, so a pick pays for none of that.
+      already open and settled from 1.4, so a pick pays for none of that. The
+      arm poses can be tried out over SSH with the robot on its base, as long
+      as Marco is at the robot.
 - [ ] 1.6 Overlay on the touch panel: captured frame with boxed cards,
       predicted names, confidence, and unresolved cards clearly flagged.
 - [ ] 1.7 **Enrollment mode.** Scan the physical cube in batches of 30 to 40 and
       report only the unmatched cards. Hand-label those and append them to the
       database. See [DESIGN.md 3.1](DESIGN.md#31-enrollment-pass). This is the
-      real validation of the whole recognition stack.
+      real validation of the whole recognition stack. **[M]** for feeding the
+      cards; Claude runs the scans over SSH, reports the unmatched cards and
+      drafts their labels from the photographs, as in 0.7, for Marco to check.
 - [ ] 1.8 OCR close-up fallback for low-confidence cards (arm moves in, OCR the
       title line). Only if 1.7 shows it is actually needed.
 
