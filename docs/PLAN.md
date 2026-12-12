@@ -19,7 +19,8 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1 through 0.6 done.
+**Current phase:** 0, tasks 0.1 through 0.6 done; 0.7 photographed
+(2026-12-13), its labels drafted and waiting for Marco's check.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
@@ -84,19 +85,14 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 0.7.** First the checks on the reinstalled Jetson that
-its entry opens with, which Claude runs over SSH as soon as the robot is
-charged. Then the capture session, driven by Claude over SSH while Marco lays
-out the cards and changes the light, then labelling.
-It is the only remaining input the rest of phase 0 is waiting for: 0.8 can be
-written blind, but nothing it produces can be judged without real photographs,
-and 0.9 and 0.10 are entirely about measuring against them. 0.8 also already has
-half its work done, since the normalization and hashing it needs are in
-`runtime/` from 0.6; what remains there is the geometry, ArUco to homography to
-contours to quads to warp.
+**Next action:** **Marco checks the drafted labels of 0.7**, the ten
+`layout_NN.cards.txt` in `data/photos/mat_photos_20261213_000028/`, beside the
+photos and `session_notes.md` there. Then **task 0.8**, which no longer waits
+for anything: the photographs exist, and the normalization and hashing it needs
+are in `runtime/` from 0.6, so what remains is the geometry, ArUco to homography
+to contours to quads to warp.
 
-**Blocked on:** the robot charging, for the checks. The session needs Marco at
-the table for the cards, and 0.8 can be written in parallel with it.
+**Blocked on:** nothing for 0.8. Scoring in 0.9 needs the labels confirmed.
 
 ---
 
@@ -419,6 +415,39 @@ match is much worse than a rejection, since a rejection can ask a human.
       Photographs are grouped under `runs`, since a session can be continued with
       different camera settings and those settings are part of what its photos
       mean.
+
+      **Captured 2026-12-12/13**: session `mat_photos_20261213_000028`, **20
+      photos over the 10 layouts**, 76 card appearances of 30 distinct cards,
+      copied to `data/photos/` on the PC. Driven by Claude over SSH, cards and
+      lights by Marco. What happened that the plan did not foresee, with the
+      reasoning in DESIGN:
+
+      - **Autofocus was unreliable**, so the session ran on **manual focus 250**,
+        the middle of the 220 to 290 range an automatic sweep found sharp across
+        the whole mat. The sweep on entering drafting mode is now the plan
+        ([DESIGN 4](DESIGN.md#4-physical-setup), task 1.4).
+      - **The headlight shots were taken after all**: Claude switched the
+        headlight through the RDK X3's panel endpoint (`toggle_headlight`), so
+        nobody had to touch it mid-session.
+      - The aim settled at **43% mat coverage, 3.84 to 5.37 px/mm**, on a near
+        top-down view. The aim tool's 45% target was not chased: closing the
+        last two points would have pushed a marker to the frame's edge, for
+        nothing the hash needs. With the arm locked and the mat taped down, the
+        markers stayed within 4.3 px of the first photo throughout.
+      - **Two photos are darker than any real draft** (photo_002, photo_011),
+        and photo_013 has **extreme glare** from a lamp facing the camera, which
+        blanked one mat marker. All three are kept, and 0.9 should score them
+        apart from the gate.
+      - Harder cases than planned, all kept and noted in the label files: four
+        paper **proxies** in sleeves, an Italian printing, a gold-bordered
+        World Championship Tinker, an upside-down card, an overlap, cards off
+        the mat's edge. No green or white cards, which does not bias a hash of
+        greyscale art; 1.7 covers every colour.
+
+      `session_notes.md` in the session folder has the real conditions of every
+      photo, which differ from the planned ones `session.json` records. The
+      labels were read off the photographs by Claude and every name checked
+      against the cube list; the box gets ticked once Marco has checked them.
 - [ ] **0.8 Detector and matcher.** The full pipeline from
       [DESIGN.md section 2](DESIGN.md#2-recognition-approach): ArUco to
       homography to rectify to contours to quads to warp to inset crop to hash
@@ -478,7 +507,9 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 - [ ] 1.4 **Drafting sub-mode of the autonomous mode**, exclusive
       ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)).
       Entering it switches the drive motors off, has the Jetson take the arm
-      camera at 2592x1944 and load the hash database and draft state, and all
+      camera at 2592x1944, run the automatic focus sweep and lock the sharpest
+      value ([DESIGN 4](DESIGN.md#4-physical-setup)), and load the hash
+      database and draft state, and all
       of it stays up until the sub-mode is left, when the camera goes back to
       the Jetson app. No support for driving, vision tracking or the app's
       on-demand camera alongside it, the touch panel's HUD over the arm

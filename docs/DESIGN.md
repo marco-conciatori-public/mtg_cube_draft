@@ -318,6 +318,31 @@ soft frames, most likely the dim ones where phase detection struggles, the next
 step is an automatic focus sweep that the robot runs itself on entering drafting
 mode, never a number typed into a config.
 
+**Autofocus failed in the 0.7 session, so the sweep is now the plan
+(2026-12-13).** It failed before 0.9 was needed to show it. The camera focuses
+once when it is opened and then holds, and from the session's parking it
+settled outside the sharp range in about half the opens: sharpness over the mat
+70 to 145 instead of about 330, with the far corner marker blurred out of
+detection. Waiting for the sharpness to stop changing would not have caught
+this, because the frames were steady, just steadily out of focus. A sweep over
+the manual range from the same parking found every value from 220 to 290 sharp
+across the whole mat, near edge and far edge alike. A plateau that wide is easy
+for an automatic sweep to find, provided each step waits for the lens to arrive:
+a first coarse pass with 0.8 s per step read 200 and 300 as soft, where a finer
+pass found them on the edge of the plateau. So **entering the drafting sub-mode
+runs the focus sweep and locks the best value for the rest of the sub-mode**
+(task 1.4). That still obeys the rule above: nothing is typed into a config, and
+the robot measures its own focus every time it is parked. The 0.7 photographs
+were taken at the middle of the plateau, 250, which is what the robot will do in
+use.
+
+Combining a near-focus and a far-focus photograph was also considered, and is
+not needed: at this framing one focus value covers the whole mat. If a parking
+ever leaves part of the mat outside the depth of field, the version that fits
+this pipeline is the one the glare sweep in [6](#6-glare-handling) already uses:
+capture at two or three focus values and keep each card's best match, rather
+than blending images whose scale shifts slightly with focus.
+
 ### 4.1 The printed mat and its geometry artifact
 
 The mat is generated, not drawn by hand, by `offline/generate_mat.py` from
@@ -400,6 +425,17 @@ ArUco homography.
 source aimed at sleeved cards produces specular blowout. If room lighting is
 adequate, prefer headlight off for the wide shot and reserve it for close-ups.
 To be settled empirically in phase 0.
+
+What the 0.7 session showed by eye, before 0.9 has scored anything: in a dim
+room the headlight helped rather than hurt. Without it a dim shot lost two of
+the four mat markers; with it the same cards came out bright and even, with
+all four markers and no visible hotspots. The headlight alone in an otherwise
+dark room gave soft frames, but no real draft is held in the dark. The glare
+that did damage came from a desk lamp low across the cards and facing the
+camera: it washed whole cards out and blanked a mat marker, while the same lamp
+to the side mostly did not. So where the room's light sits relative to the
+camera matters more than the headlight, and a marker can be lost to glare as
+well as a card.
 
 ## 7. Signalling the pick
 
