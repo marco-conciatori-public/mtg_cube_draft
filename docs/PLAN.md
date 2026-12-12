@@ -325,9 +325,12 @@ match is much worse than a rejection, since a rejection can ask a human.
         config's comment that it needs the contrib build dates from the old
         setup.
       - Check `video_id` again, since it moves with the USB port.
-      - Stop the Jetson main app if it is running. It now opens the camera
-        only on demand, but a voice request or the VR stream would still
-        collide with the capture.
+      - Stop the Jetson main app, the systemd user service `robot_main`
+        (`systemctl --user stop robot_main` as `jetson`, `start` afterwards).
+        It opens the camera only on demand, but a voice request, the VR
+        stream or the touch panel's HUD (which shows the arm camera) would
+        still collide with the capture. All three go through `robot_main`, so
+        stopping it stops them all.
 
       **The tool for it is written**, and it lives in the Jetson repo rather than
       here, because that is where the arm camera is attached:
@@ -478,8 +481,10 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       camera at 2592x1944 and load the hash database and draft state, and all
       of it stays up until the sub-mode is left, when the camera goes back to
       the Jetson app. No support for driving, vision tracking or the app's
-      on-demand camera alongside it. The "look and choose" trigger is a button
-      on the touch panel.
+      on-demand camera alongside it, the touch panel's HUD over the arm
+      camera included: while drafting, the panel shows the drafting overlay
+      instead. The "look and choose" trigger is a button on the touch panel,
+      which already stays awake in the autonomous mode.
 - [ ] 1.5 Frame capture and the adaptive glare sweep: centre pose first, arm
       moves left and right only if cards are unresolved, best-of per card in mat
       coordinates. At every pose, a frame only counts once the sharpness over
