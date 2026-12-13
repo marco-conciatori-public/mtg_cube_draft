@@ -1,0 +1,203 @@
+"""
+The whole recognition pipeline: a photograph of the mat in, the cards on it out.
+
+1. :mod:`mat_locator` finds the four markers and the image-to-mat homography.
+2. :mod:`card_finder` marks the card faces on a flat view of the mat and proposes rough poses.
+3. :mod:`card_matcher` searches around each rough pose for the exact one and identifies the card.
+
+The loop around step 3 is **explain away**. A blob is tried seed by seed, the likeliest first,
+until one is accepted; that card's footprint is then erased from the face mask and the blobs
+are found again. Whatever is left of a blob that held two touching cards becomes a blob of its
+own, with fresh seeds sized for one card. The loop ends when a whole pass accepts nothing.
+
+**One name per pack.** A cube holds one copy of each card, so two acceptances with the same name
+are one card found twice, or a near-twin of it; the closer one is kept and the other reported
+among the rejections.
+
+Every rejection is kept, with its best guess, distances and pose. The robot cannot act on a
+guess, but it can tell Marco which card it could not read, and the 0.9 harness needs to see what
+was nearly accepted to tune the thresholds.
+
+Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
+"""
+
+import time
+from typing import Any, Dict, List, Optional, Set, Tuple
+
+import cv2
+import numpy
+
+from mtg_cube_draft.runtime.card_finder import CardFinder, CardSeed, rectangle_corners
+from mtg_cube_draft.runtime.card_matcher import CardMatch, CardMatcher, PhotoView, SearchGrid
+from mtg_cube_draft.runtime.hash_database import HashDatabase
+from mtg_cube_draft.runtime.mat_geometry import MatGeometry
+from mtg_cube_draft.runtime.mat_locator import MatLocation, MatLocator
+
+# An accepted card is erased from the face mask as a sleeve plus this much all round, so that
+# its own edges, glare on its sleeve or a sliver of dark border cannot come back as a blob.
+_ERASE_MARGIN_MM = 4.0
+# Two acceptances sharing more than this fraction of a card's area are the same card.
+_SAME_CARD_OVERLAP = 0.5
+
+
+class Recognition:
+    """Everything one photograph produced."""
+
+    def __init__(
+        self,
+        location: MatLocation,
+        cards: List[CardMatch],
+        rejected: List[CardMatch],
+        seconds: float,
+        searches: int,
+    ) -> None:
+        self.location = location
+        # Accepted, in no particular order.
+        self.cards = cards
+        # Best guesses that failed the distance or margin threshold, or repeated an accepted name.
+        self.rejected = rejected
+        self.seconds = seconds
+        # Pose searches run, narrow and wide counted separately: the cost driver on the robot.
+        self.searches = searches
+
+    @property
+    def names(self) -> List[str]:
+        return [card.name for card in self.cards]
+
+
+class CardRecogniser:
+    def __init__(self, locator: MatLocator, finder: CardFinder, matcher: CardMatcher) -> None:
+        self.locator = locator
+        self.finder = finder
+        self.matcher = matcher
+
+    @classmethod
+    def from_parameters(
+        cls, parameters: Dict[str, Any], geometry: MatGeometry, database: HashDatabase
+    ) -> 'CardRecogniser':
+        """Build from a flat config dict, the keys being those of ``configs/recognise_photos.toml``."""
+        locator = MatLocator(geometry=geometry, minimum_markers=parameters['minimum_markers'])
+        finder = CardFinder(
+            geometry=geometry,
+            pixels_per_mm=parameters['flat_pixels_per_mm'],
+            colour_threshold=parameters['colour_threshold'],
+            field_inset_mm=parameters['field_inset_mm'],
+            face_size_mm=parameters['face_size_mm'],
+            sleeve_size_mm=parameters['sleeve_size_mm'],
+            face_area_mm2=parameters['face_area_mm2'],
+        )
+        wide_grid = None  # type: Optional[SearchGrid]
+        if parameters['wide_search']:
+            wide_grid = SearchGrid(
+                reach_mm=parameters['wide_reach_mm'],
+                step_mm=parameters['wide_step_mm'],
+                reach_degrees=parameters['wide_reach_degrees'],
+                step_degrees=parameters['wide_step_degrees'],
+            )
+        matcher = CardMatcher(
+            database=database,
+            card_size_mm=parameters['card_size_mm'],
+            maximum_distance=parameters['maximum_distance'],
+            minimum_margin=parameters['minimum_margin'],
+            narrow_grid=SearchGrid(
+                reach_mm=parameters['narrow_reach_mm'],
+                step_mm=parameters['narrow_step_mm'],
+                reach_degrees=parameters['narrow_reach_degrees'],
+                step_degrees=parameters['narrow_step_degrees'],
+            ),
+            wide_grid=wide_grid,
+        )
+
+        return cls(locator=locator, finder=finder, matcher=matcher)
+
+    def recognise(self, image: numpy.ndarray) -> Recognition:
+        started = time.monotonic()
+        location = self.locator.locate(image)
+        if not location.found:
+            return Recognition(
+                location=location, cards=[], rejected=[], seconds=time.monotonic() - started, searches=0
+            )
+
+        face_map = self.finder.face_map(image=image, location=location)
+        view = PhotoView(image=image, image_to_mat=location.homography)
+        accepted = []  # type: List[CardMatch]
+        rejected = []  # type: List[CardMatch]
+        tried = set()  # type: Set[Tuple[int, int, int]]
+        searches = 0
+        progress = True
+        while progress:
+            progress = False
+            for contour in face_map.blobs():
+                best, count = self._best_in_blob(view=view, seeds=face_map.seeds(contour), tried=tried)
+                searches += count
+                if best is None:
+                    continue
+                if not self.matcher.accepts(best):
+                    rejected.append(best)
+                    continue
+
+                if not any(_overlap(best, other) > _SAME_CARD_OVERLAP for other in accepted):
+                    accepted.append(best)
+                sleeve_width, sleeve_height = self.finder.sleeve_size_mm
+                footprint = rectangle_corners(
+                    centre_mm=best.centre_mm,
+                    angle_degrees=best.angle_degrees,
+                    size_mm=(sleeve_width + 2 * _ERASE_MARGIN_MM, sleeve_height + 2 * _ERASE_MARGIN_MM),
+                )
+                face_map.erase(footprint)
+                progress = True
+
+        cards, repeated = _one_per_name(accepted)
+
+        return Recognition(
+            location=location,
+            cards=cards,
+            rejected=rejected + repeated,
+            seconds=time.monotonic() - started,
+            searches=searches,
+        )
+
+    def _best_in_blob(
+        self, view: PhotoView, seeds: List[CardSeed], tried: Set[Tuple[int, int, int]]
+    ) -> Tuple[Optional[CardMatch], int]:
+        """The first accepted match among the untried seeds, or else the closest one."""
+        best = None  # type: Optional[CardMatch]
+        searches = 0
+        for seed in seeds:
+            if seed.key() in tried:
+                continue
+            tried.add(seed.key())
+            before = self.matcher.searches
+            match = self.matcher.match(view=view, seed=seed)
+            searches += self.matcher.searches - before
+            if best is None or match.distance < best.distance:
+                best = match
+            if self.matcher.accepts(match):
+                return match, searches
+
+        return best, searches
+
+
+def _one_per_name(matches: List[CardMatch]) -> Tuple[List[CardMatch], List[CardMatch]]:
+    kept = {}  # type: Dict[str, CardMatch]
+    repeated = []  # type: List[CardMatch]
+    for match in sorted(matches, key=lambda candidate: candidate.distance):
+        if match.oracle_id in kept:
+            repeated.append(match)
+        else:
+            kept[match.oracle_id] = match
+
+    return list(kept.values()), repeated
+
+
+def _overlap(first: CardMatch, second: CardMatch) -> float:
+    """Shared area of two cards, as a fraction of one card."""
+    width, height = first.card_size_mm
+    kind, points = cv2.rotatedRectangleIntersection(
+        (first.centre_mm, first.card_size_mm, first.angle_degrees),
+        (second.centre_mm, second.card_size_mm, second.angle_degrees),
+    )
+    if kind == cv2.INTERSECT_NONE or points is None:
+        return 0.0
+
+    return float(cv2.contourArea(cv2.convexHull(points))) / (width * height)

@@ -19,7 +19,7 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1 through 0.7 done (0.7 on 2026-12-13).
+**Current phase:** 0, tasks 0.1 through 0.8 done (0.7 and 0.8 on 2026-12-13).
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
@@ -28,10 +28,13 @@ The mat generator produces a print-ready A3 PDF, a preview PNG and the committed
 CubeCobra export downloaded, normalized into `data/cube/cube_cards.json` (540
 cards, every one with a Scryfall oracle id), and every distinct art fetched into
 `data/card_images/` with `data/cube/card_images.json` cataloguing it. That builds
-into `data/cube/hash_database.npz`, 2083 pHashes of 540 cards, in 15 seconds. 236
-tests passing, including a round trip that renders the mat and has `cv2.aruco`
-find all four markers at the millimetre positions the artifact promises. Nothing
-yet reads a photograph: the detector is 0.8.
+into `data/cube/hash_database.npz`, 2083 pHashes of 540 cards, in 15 seconds. The
+recogniser reads a photograph end to end (`runtime/card_recogniser.py`, run on
+saved photos by `offline/recognise_photos.py`): on the 0.7 session it names 166
+of the 191 cards and none wrongly. 288 tests passing, including a round trip
+that renders the mat and has `cv2.aruco` find all four markers at the
+millimetre positions the artifact promises, and synthetic photographs of cards
+laid on the rendered mat that the recogniser has to name and place.
 
 **The mat is printed** (three copies, calibration bar measured at exactly 100mm,
 so the sheet came out at 100% scale and every millimetre in
@@ -84,10 +87,10 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 0.8**, which no longer waits for anything: the
-labelled photographs are in `data/photos/mat_photos_20261213_000028/`, and the
-normalization and hashing it needs are in `runtime/` from 0.6, so what remains
-is the geometry, ArUco to homography to contours to quads to warp.
+**Next action:** **task 0.9**, the harness: score the recogniser against the
+labels of `data/photos/mat_photos_20261213_000028/` (photos 002, 011 and 013
+apart from the gate) and draw annotated images. It needs nothing new from Marco
+or the robot.
 
 **Blocked on:** nothing.
 
@@ -95,8 +98,10 @@ is the geometry, ArUco to homography to contours to quads to warp.
 
 ## Phase 0: viability, PC only
 
-The point of this phase is to answer one question: **does contour plus pHash
-actually recognise these cards, in these sleeves, under this lighting?** Nothing
+The point of this phase is to answer one question: **does pHash actually
+recognise these cards, in these sleeves, under this lighting?** (First asked as
+"contour plus pHash"; 0.8 found the contours could not be had and let the hash
+find each card's pose instead, [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).) Nothing
 here touches the robot's application code, and everything runs on the PC.
 
 Gate to pass before phase 1: **top-1 accuracy at or above ~98% on real photos,
@@ -450,7 +455,7 @@ match is much worse than a rejection, since a rejection can ask a human.
       against the cube list, and Marco confirmed them all against the photos
       (2026-12-13), correcting only the notes on proxies, sleeves, borders,
       glare and shadow.
-- [ ] **0.8 Detector and matcher.** The full pipeline from
+- [x] **0.8 Detector and matcher.** The full pipeline from
       [DESIGN.md section 2](DESIGN.md#2-recognition-approach): ArUco to
       homography to rectify to contours to quads to warp to inset crop to hash
       to nearest-neighbour, with a margin threshold and explicit rejection.
@@ -462,6 +467,47 @@ match is much worse than a rejection, since a rejection can ask a human.
       API, which the PC (4.13) and the Jetson (5.1) both have; only an RDK X3
       outcome at 1.1 would call for the legacy one
       ([DESIGN 13](DESIGN.md#13-open-questions)).
+
+      **Done 2026-12-13, with the middle of the pipeline replaced.** ArUco to
+      homography, the inset crop, the hash, the nearest neighbour, the margin
+      threshold and the explicit rejection are as worded. "Contours to quads to
+      warp" is not: on the printed dark field a black sleeve photographs as
+      bright as the field, so there was no outline to find, and an outline
+      would not have been precise enough for the hash anyway (1 mm off costs 10
+      to 15 bits). Instead the card **faces** are found roughly, and the hash
+      itself searches for each card's exact pose. Reasoning and numbers in
+      [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).
+
+      - `runtime/`: `mat_geometry.py` (the artifact, loaded), `mat_locator.py`
+        (ArUco: the four ids only, a duplicated id not trusted, **at least
+        three markers**, sub-pixel corners), `card_finder.py` (field colour
+        model, face blobs, seeds), `card_matcher.py` (pose search, batched
+        hash, acceptance), `card_recogniser.py` (the loop, explain-away, one
+        name per pack). Python 3.8, OpenCV and numpy only.
+      - `perceptual_hash.perceptual_hashes`: the hash of a whole stack at once,
+        bit-identical to the single one, which is what makes a few hundred
+        crops per card affordable.
+      - `offline/recognise_photos.py` with `configs/recognise_photos.toml`
+        prints what it finds in a folder of photos. Every recognition
+        parameter is in that config with the keys the robot will use.
+      - `configs/mat_geometry.toml` gained the printed field and each marker's
+        white patch (`field_mm`, `quiet_zone_mm`), since the finder has to
+        know where the mat is not card. Additions only: **no reprint**, every
+        existing coordinate is unchanged.
+
+      **On the 0.7 session:** 166 of 191 cards recognised, **0 wrong**, 5
+      rejected. Correct matches at a median of 24 bits and at most 58, never
+      with a margin under 22. The four wrong best guesses were all at 74 bits
+      or more (margins 6 to 20), so the distance threshold of 64 is what
+      stopped them, and the one correct card rejected, Yawgmoth's Will under
+      glare, was at 68 with a margin of 16. Where exactly to put both
+      thresholds in that gap is 0.10's. The 25 misses: photo_002 (15 cards, two
+      markers visible, the dim photo), Mana Leak under Burst Lightning, the
+      glare cards of 006, 007 and 013, and Dark Ritual under the lamp at the
+      right edge in 006 and 007. 1.1 s per photo on the PC at the median, 10.8
+      s at worst (glare in 006); the Jetson is about five times slower, which
+      1.x measures.
+
 - [ ] **0.9 Test harness.** Score top-1 accuracy over the labelled photos.
       Report per-card match distance and margin, and write annotated output
       images (boxes plus predicted names plus confidence) for eyeballing. This

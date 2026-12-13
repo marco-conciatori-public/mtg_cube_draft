@@ -23,8 +23,10 @@ observes a pack and names a pick.
 
 ## 2. Recognition approach
 
-**Contour detection plus perceptual hashing against a database built from the
-cube's own card images.** No neural network.
+**Perceptual hashing against a database built from the cube's own card images,
+with the hash itself finding each card's exact pose.** No neural network. The
+first design found card outlines and hashed what was inside them; 0.8 replaced
+that, for reasons in [2.5](#25-why-the-hash-finds-the-pose-08).
 
 Pipeline:
 
@@ -41,15 +43,34 @@ Pipeline:
    one of the four ids the mat uses, roughly a one in twelve chance per phantom
    if they fall anywhere among the 50. **A duplicated id therefore counts as not
    found**: one of the two is a card, and nothing in the picture says which.
-2. Find card quadrilaterals with plain OpenCV (adaptive threshold, contours,
-   `approxPolyDP` for 4-corner shapes, filter by area and by the ~0.72 card
-   aspect ratio).
-3. Perspective-warp each quad to a canonical card image.
-4. Crop a fixed inset off all edges (see [6](#6-sleeves)).
-5. Compute a perceptual hash (pHash, 16x16 = 256 bits).
-6. Nearest-neighbour Hamming lookup against the precomputed cube database,
-   with a margin threshold below which the match is **rejected** rather than
-   guessed.
+   **At least three of the four are required.** Two adjacent markers fix the
+   near edge of the mat well and extrapolate badly across the rest. The
+   homography is fitted to all sixteen corners, refined to sub-pixel.
+2. **Find the card faces, roughly** (`runtime/card_finder.py`). On a flat view
+   of the mat at 4 px/mm, the field's colour is modelled as a smooth quadratic
+   surface in Lab, fitted to the most common colour, so a lamp's fall-off is
+   not mistaken for a card. Whatever differs from it by more than 20 is face.
+   Blobs become **seeds**, a centre and an angle good to a few millimetres:
+   one per whole face; a ring of seeds at the edges and corners of a card for a
+   partial face (dark art, glare); one per card for faces merged together,
+   split by k-means, with each part's angle read from the direction of the
+   edges inside it.
+3. **Search around each seed for the exact pose** (`runtime/card_matcher.py`).
+   Cut the card window out of the photograph at every pose of a grid around the
+   seed, both ways up: the 63 x 88 mm card, less the database's
+   `inset_fraction` on every side. Hash them all in one batch (pHash, 16x16 =
+   256 bits) and keep the pose nearest to any database image. The grid is
+   7 x 7 shifts of 1.5 mm by 5 turns of 1.5 degrees; then two finer 3 x 3 x 3
+   stages, down to 0.4 mm and 0.4 degrees. A seed that finds nothing gets a
+   wider grid: 11 x 11 shifts of 2.4 mm by 5 turns of 3 degrees.
+4. **Accept or reject.** Accepted when the best distance is at most 64 bits
+   **and** the nearest image of a *different* card is at least 18 bits further
+   (the margin). Otherwise the card is **rejected** rather than guessed, and
+   reported with its best guess and its position.
+5. **Explain away.** An accepted card is erased from the face mask and the
+   blobs are found again, so the rest of a merged blob gets seeds of its own.
+   Repeat until a pass accepts nothing. A cube holds one copy of each card, so
+   a name accepted twice is kept once, the closer match.
 
 ### 2.1 Why not a fine-tuned object detector
 
@@ -110,6 +131,74 @@ Order of preference if phase 0 disappoints: tune thresholds and lighting first,
 then the OCR close-up fallback ([2.2](#22-why-not-ocr-as-the-primary-recogniser)),
 then keypoint matching (ORB/SIFT), and only then the embedding model. Each step
 is more work than the last.
+
+### 2.5 Why the hash finds the pose (0.8)
+
+The first design found each card's outline, warped the quad flat, cropped a
+fixed inset and hashed it once. The 0.7 photographs ruled out both halves of
+that.
+
+**There is no outline to find.** The printed dark field photographs at grey 94
+to 113 (Lab L about 109) under the desk lamp, and a black sleeve comes out the
+same or brighter, 113 to 125, from its sheen. The sleeve's edge is a thin dotted
+dark line and nothing more. Each attempt failed on that: adaptive thresholds and
+gradient edges locked onto the frames *inside* the cards; a black-hat filter for
+the dark line peaked at only 3.6 times its median; a texture mask let those
+same lines bridge neighbouring cards (48 of 191). The face inside the border
+does stand out, which is what step 2 uses.
+
+**An outline would not be precise enough anyway.** Measured on photo_001 by
+moving the crop off the best pose: 1 mm costs 10 to 15 bits of 256, 2 mm about
+40, and from 3 mm the distance is as large as to any other card; a degree of
+rotation costs 5 to 15. A card shifts up to 1.5 mm inside its sleeve, and its
+black border is 2.5 to 3.4 mm at the sides but 3 to 6.3 mm at the bottom across
+the database's printings, so even a perfect sleeve outline puts the window a
+millimetre or two off. Hashing the 66 x 91 sleeve window instead of the 63 x 88
+card added another 20 to 30 bits.
+
+So the outline only has to be rough, and the hash finds the pose: near the true
+one the distance to the right card falls steeply, away from it every card is
+equally far. The search costs a few hundred crops per card, made affordable by
+hashing them as one batch (two matrix products, bit-identical to the single
+hash, tested) and by taking only the nearest row while searching
+(`cv2.batchDistance` with `K=1`, 4.6 ms for 500 crops against 2083 rows, five
+times quicker than the full distance matrix).
+
+Because the window is now cut at the card's own pose, the inset crop takes the
+same share of card off both sides, which the sleeve-sized crop never did
+([5](#5-sleeves)).
+
+**Progression on the 191 card sightings of the 0.7 session**, all against the
+full 2083-image database:
+
+| Approach | Recognised | Wrong |
+|---|---|---|
+| Colour blobs, one fixed-size crop each | 107 | 0 |
+| Outline search (gradients, black-hat) | 4 to 9 of 30 tried | |
+| Texture mask | 48 | 0 |
+| Face blobs, centre seeds, pose search | 138 | 0 |
+| Plus partial-face and merged-blob seeds, explain-away (shipped) | **166** | **0** |
+
+The 25 misses are photo_002 (15 cards; mat not found, two markers, also the dim
+photo), Mana Leak under Burst Lightning in layout 2 (photos 005 to 007), the
+glare cards of photos 006, 007 and 013, and Dark Ritual at the right edge under
+the lamp in 006 and 007. Correct cards came in at a median of 24 bits and at
+most 58, with margins of 22 or more. The best guesses that were wrong sat at 74
+bits or more, rejected by the distance threshold, though one had a margin of 20;
+so at these thresholds the distance does the rejecting and the margin is the
+second line, for a card the database does not hold. Scoring proper, with the
+three photos kept apart from the gate, is 0.9's.
+
+**Rejected on the way:** an 8 x 8 sub-hash as a cheap first filter. At 64 bits
+the nearest *other* card is only 10 to 15 bits away, so it cannot shortlist
+anything.
+
+**Cost.** On the PC, a median of 1.1 s per photo and 10.8 s at worst (photo_006,
+where glare made 91 searches). The cost is the number of searches, so a mat
+with glare is the slow case. The Jetson is about five times slower; 1.x
+measures it, and the levers are known: fewer seeds tried per blob, a smaller
+first grid, and the two orientations decided once per card rather than per
+search.
 
 ## 3. Card variants and proxies
 
@@ -196,6 +285,15 @@ treating it as one.
 - The artifact **stores the `hash_size` and `inset_fraction` it was built with**,
   so the robot can check rather than assume. This is the reason the database is
   a small container rather than a bare array of hashes.
+- **Amended by 0.8:** the photographed side cannot call the one function,
+  because its crop is a rotated quad in the photograph, which an upright crop
+  cannot express. The matcher warps the same window straight out of the
+  photograph instead (card less `inset_fraction` per side, greyscale, the same
+  INTER_AREA shrink), and hashes with a batched function that is bit-identical
+  to the single one. It goes further than checking the two values: it reads
+  them from the database and has no setting of its own, so the sides cannot be
+  configured apart. A test hashes a synthetic card both ways and requires the
+  two to agree to within the blur the synthetic photograph adds.
 
 Stored as a compressed `.npz` rather than JSON: the hashes want to be a
 `(rows, 32)` uint8 matrix anyway, because that is the shape the Hamming search
@@ -231,7 +329,8 @@ photographs, where glare, angle and focus have yet to be paid for.
   the arm needs for pointing later without a separate calibration; and detection
   of the mat being bumped.
 - **Optional:** faint card-sized outlines printed on the mat as a soft placement
-  guide. Not enforced, detection still runs on contours.
+  guide. Not enforced: recognition looks for the cards themselves, not at the
+  slots.
 
 Resolution check: A3 at 1080p is ~4.6 px/mm, at 720p ~3 px/mm, putting the art
 box at 240px or 155px wide. Both are far more than a 16x16 pHash needs.
@@ -392,14 +491,23 @@ detection at a distance; 18mm is ~82px across at 1080p over an A3 width, or
 
 Cards are in Dragon Shield sleeves. Foils are rare.
 
-The contour detector finds the **sleeve** outline, not the card outline. A
-sleeve is ~66x91mm around a ~63x88mm card, so the card content sits inset by
-~1.5mm per edge.
+The first design found the **sleeve** outline, not the card outline. A sleeve
+is ~66x91mm around a ~63x88mm card, so the card content would sit inset by
+~1.5mm per edge, and the plan was to crop a fixed inset (~4%) off all edges
+before hashing, applied identically to database images and captured images.
 
-**Fix: after perspective-warping, crop a fixed inset (~4%) off all edges before
-hashing, applied identically to database images and captured images.** This
-normalizes away the sleeve border, and as a bonus removes the card's own black
-border, which differs between old and modern frames.
+**Since 0.8 the window is the card itself**, cut at the pose the hash search
+found ([2.5](#25-why-the-hash-finds-the-pose-08)), so the sleeve is no longer in
+it at all. The inset stays, for a different reason: it removes the card's own
+black border, which differs between old and modern frames, and the outermost
+millimetre, where the pose is least sure. It now takes the same share of card
+off the database image and the photograph, which the sleeve-sized crop never
+did. 0.10 still tunes it.
+
+The sleeve still matters in two places: a white sleeve is marked as card face
+by the card finder (so two touching ones merge into one blob, which the
+explain-away step in [2](#2-recognition-approach) separates), and an accepted
+card is erased from the face mask as a whole sleeve plus a margin.
 
 Dragon Shield backs are opaque and coloured, so a face-down card is trivially
 rejected rather than mis-hashed.
@@ -666,6 +774,13 @@ interpreters. See [10.2](#102-which-board-runs-the-recognition).
   afternoon and one extra artifact, not a redesign. The printed mat is itself a
   usable calibration target, since every marker corner has known millimetre
   coordinates.
+
+  **Evidence from 0.8:** the four-marker homography reprojects three markers
+  within 0.4 mm and marker 0, at the far top-left corner of the frame, about
+  1.4 mm off, in every photo. That is the pattern of lens distortion at the
+  frame's corner. The card finder absorbs it with a 3 mm inset on the field and
+  the pose search with its reach, so nothing has failed on it yet; 0.10 decides
+  whether the calibration pass is worth it.
 - **Which camera, given [4](#4-physical-setup)?** **Answered 2026-09-19:** a
   better USB camera on the arm, an InnoMaker U20-16MP-AF at 2592x1944, measured
   at 4.00 to 5.34 px/mm on the mat once parked. The robot's 0.3MP camera could
@@ -689,6 +804,14 @@ interpreters. See [10.2](#102-which-board-runs-the-recognition).
   print glossy, which works against the "matte" part. It is one config value in
   `configs/generate_mat.toml` and one reprint, so this is cheap to settle
   empirically in 0.9 rather than to argue about now.
+
+  **Evidence from 0.8:** the prediction held. The printed field photographs at
+  grey 94 to 113 and a black sleeve at 113 to 125, so no outline could be found
+  at all ([2.5](#25-why-the-hash-finds-the-pose-08)). The design no longer needs
+  one, since the hash finds the pose from a rough seed, but a field that sets
+  off black borders would still make the seeds better and the merged and
+  partial blobs rarer, which is where the 0.7 misses and the slow photos are.
+  It stays a 0.10 question, now with that as the criterion.
 - **What OpenCV version do the boards actually have, and does it include
   `cv2.aruco`?** Ubuntu 20.04's `python3-opencv` is 4.2, which predates the
   `cv2.aruco.ArucoDetector` class introduced in 4.7. If the board is on 4.2, the

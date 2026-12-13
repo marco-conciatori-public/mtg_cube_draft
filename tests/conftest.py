@@ -5,6 +5,9 @@ import numpy
 import pytest
 
 from mtg_cube_draft import config, paths
+from mtg_cube_draft.offline import generate_mat, mat_render
+from mtg_cube_draft.runtime import card_image, hash_database, perceptual_hash
+from mtg_cube_draft.runtime.card_finder import rectangle_corners
 
 
 @pytest.fixture
@@ -60,6 +63,151 @@ def card_picture():
         return cv2.resize(blocks, (width, height), interpolation=cv2.INTER_NEAREST)
 
     return build
+
+
+@pytest.fixture
+def bordered_card_picture(card_picture):
+    """
+    The same, inside a near-black border like a real card's, for the recognition tests.
+
+    The border matters there: the card finder looks for the face inside it, and on the dark mat
+    the border and the sleeve together are what keep two neighbouring faces apart.
+    """
+
+    def build(seed, border_mm=3.0):
+        picture = card_picture(seed=seed).copy()
+        border = round(picture.shape[1] * border_mm / _CARD_WIDTH_MM)
+        picture[:border] = picture[-border:] = _CARD_BORDER_COLOUR
+        picture[:, :border] = picture[:, -border:] = _CARD_BORDER_COLOUR
+
+        return picture
+
+    return build
+
+
+@pytest.fixture
+def card_database(bordered_card_picture):
+    """Builds a hash database of bordered card pictures, the card of seed N being named 'Card N'."""
+
+    def build(seeds):
+        rows = []
+        for seed in seeds:
+            normalized = card_image.normalize_for_hashing(
+                image=bordered_card_picture(seed=seed), inset_fraction=0.04
+            )
+            identity = {
+                'name': f'Card {seed}',
+                'oracle_id': f'oracle-{seed}',
+                'scryfall_id': f'print-{seed}',
+                'face': 'front',
+            }
+            rows.append((perceptual_hash.perceptual_hash(image=normalized, hash_size=16), identity))
+
+        return hash_database.from_rows(rows=rows, hash_size=16, inset_fraction=0.04)
+
+    return build
+
+
+_CARD_WIDTH_MM = 63.0
+_CARD_BORDER_COLOUR = (22, 20, 20)
+_SLEEVE_COLOUR = (40, 38, 38)
+# The synthetic mat is drawn at this resolution, then photographed at about 4.5 px/mm, which is
+# close to what the Jetson camera gives at the drafting pose.
+_SCENE_PIXELS_PER_MM = 5.0
+# Where the corners of the sheet land in the synthetic photograph: a mild perspective.
+_SCENE_PHOTO_CORNERS = [[150.0, 120.0], [2050.0, 90.0], [2120.0, 1560.0], [90.0, 1500.0]]
+_SCENE_PHOTO_SIZE = (2200, 1650)
+_SCENE_TABLE_COLOUR = (95, 110, 125)
+
+
+class MatScene:
+    """
+    The shipped mat with cards laid on it at known poses, and a photograph of the result.
+
+    Cards are placed in mat millimetres with the runtime's own pose convention, so a test can
+    compare what the recogniser reports against exactly what was put down.
+    """
+
+    def __init__(self, mat_image, width_mm, height_mm):
+        self.image = mat_image.copy()
+        self.width_mm = width_mm
+        self.height_mm = height_mm
+        self.pixels_per_mm = mat_image.shape[1] / width_mm
+
+    def place(self, picture, centre_mm, angle_degrees, size_mm=(63.0, 88.0), sleeve_colour=_SLEEVE_COLOUR):
+        scale = self.pixels_per_mm
+        if sleeve_colour is not None:
+            sleeve = rectangle_corners(centre_mm=centre_mm, angle_degrees=angle_degrees, size_mm=(66.0, 91.0))
+            cv2.fillPoly(
+                self.image, [numpy.round(sleeve * scale).astype(numpy.int32)], sleeve_colour, cv2.LINE_AA
+            )
+
+        # Shrunk to size first, so that the warp below only has to rotate it.
+        width, height = round(size_mm[0] * scale), round(size_mm[1] * scale)
+        small = cv2.resize(picture, (width, height), interpolation=cv2.INTER_AREA)
+        source = numpy.float32([[0, 0], [width, 0], [width, height], [0, height]])
+        target = rectangle_corners(centre_mm=centre_mm, angle_degrees=angle_degrees, size_mm=size_mm) * scale
+        transform = cv2.getPerspectiveTransform(source, target.astype(numpy.float32))
+        size = (self.image.shape[1], self.image.shape[0])
+        warped = cv2.warpPerspective(small, transform, size, flags=cv2.INTER_LINEAR)
+        coverage = cv2.warpPerspective(
+            numpy.full((height, width), 255, numpy.uint8), transform, size, flags=cv2.INTER_LINEAR
+        )
+        alpha = (coverage.astype(numpy.float32) / 255.0)[..., None]
+        self.image = (warped * alpha + self.image * (1.0 - alpha)).astype(numpy.uint8)
+
+    def fill(self, rectangle_mm, colour):
+        """Paint over a mat rectangle, ``(x, y, width, height)`` in mm."""
+        x, y, width, height = (round(value * self.pixels_per_mm) for value in rectangle_mm)
+        self.image[y : y + height, x : x + width] = colour
+
+    def paste(self, patch, top_left_mm):
+        x, y = (round(value * self.pixels_per_mm) for value in top_left_mm)
+        self.image[y : y + patch.shape[0], x : x + patch.shape[1]] = patch
+
+    def crop(self, rectangle_mm):
+        x, y, width, height = (round(value * self.pixels_per_mm) for value in rectangle_mm)
+
+        return self.image[y : y + height, x : x + width].copy()
+
+    def photograph(self):
+        """The scene through a mild perspective, slightly soft. Returns it and the true image-to-mat."""
+        sheet = numpy.float32(
+            [[0, 0], [self.width_mm, 0], [self.width_mm, self.height_mm], [0, self.height_mm]]
+        )
+        mat_to_photo = cv2.getPerspectiveTransform(sheet, numpy.float32(_SCENE_PHOTO_CORNERS))
+        pixels_to_mm = numpy.diag([1.0 / self.pixels_per_mm, 1.0 / self.pixels_per_mm, 1.0])
+        photo = cv2.warpPerspective(
+            self.image,
+            mat_to_photo @ pixels_to_mm,
+            _SCENE_PHOTO_SIZE,
+            flags=cv2.INTER_LINEAR,
+            borderValue=_SCENE_TABLE_COLOUR,
+        )
+
+        return cv2.GaussianBlur(photo, (0, 0), 0.7), numpy.linalg.inv(mat_to_photo)
+
+
+@pytest.fixture(scope='session')
+def rendered_mat():
+    """The shipped mat drawn by the mat generator itself, so it is exactly what was printed."""
+    parameters = config.import_args(toml_path=paths.config_folder() / 'generate_mat.toml')
+    layout = generate_mat.layout_from_config(parameters)
+    image = mat_render.render_image(
+        layout=layout,
+        style=generate_mat.style_from_config(parameters),
+        dots_per_inch=_SCENE_PIXELS_PER_MM * 25.4,
+    )
+
+    return image, layout.page.width_mm, layout.page.height_mm
+
+
+@pytest.fixture
+def mat_scene(rendered_mat):
+    """A fresh :class:`MatScene` on the shipped mat."""
+    image, width_mm, height_mm = rendered_mat
+
+    return MatScene(mat_image=image, width_mm=width_mm, height_mm=height_mm)
 
 
 @pytest.fixture

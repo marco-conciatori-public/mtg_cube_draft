@@ -7,18 +7,17 @@ photographed on the mat (0.8) have to come through here, with the same parameter
 distance is large and nothing ever matches. That is the whole reason this is one function in
 one place rather than two that look alike.
 
-The inset crop is the interesting step. The contour detector finds the **sleeve** outline, not
-the card: a Dragon Shield sleeve is ~66x91mm around a ~63x88mm card, so the card content sits
-inset by ~1.5mm per edge (see DESIGN.md section 5). Cropping a fixed fraction off all edges
-normalizes that away, and as a bonus removes the card's own black border, which differs
-between old and modern frames.
+The inset crop discards the card's own edge: the black border, which differs between old and
+modern frames, and the outermost millimetre or two, where a photograph's crop is least sure.
 
-One caveat for the 0.10 threshold work, since the arithmetic is not quite symmetric: 4% of a
-database image is 4% of the 63mm card, ~2.5mm, while 4% of a captured image is 4% of the 66mm
-sleeve, ~2.6mm, of which ~1.5mm is sleeve and only ~1.1mm is card. So the two sides do not
-crop the same amount of *card*, they differ by ~1.4mm, about 2% of the width, which is a pixel
-or so at hashing resolution. Low-frequency DCT tolerates that, but if 0.9 shows distances
-sitting higher than expected, a separate inset per side is the first thing to try.
+**The photographed side does not call this function, but it does the same three steps.** The
+card matcher (0.8, :mod:`card_matcher`) cuts each card out of the photograph as a rotated quad,
+which an upright crop cannot express, so it warps the window straight from the photograph
+instead: the 63 x 88 mm card at its refined pose, inset by the database's own
+``inset_fraction``, greyscale, shrunk to the same size with the same INTER_AREA. Both values
+are read from the database file, so the two sides cannot be configured apart, and a test checks
+that the two paths hash a card alike. Since 0.8 the window is the card itself rather than the
+sleeve, so the inset now takes the same share of card off both sides (DESIGN.md section 5).
 
 Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
