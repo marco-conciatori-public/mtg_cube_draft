@@ -491,6 +491,21 @@ the robot measures its own focus every time it is parked. The 0.7 photographs
 were taken at the middle of the plateau, 250, which is what the robot will do in
 use.
 
+**The sweep as built (1.4, `runtime/focus_sweep.py`).** A coarse pass every 50
+over 0 to 800, then a fine one every 10 within 50 of the best, each value read
+until two frames in a row agree within 3% (at least 3 frames, at most 3 s), so
+the lens has arrived. It keeps the middle of the plateau, the run of values
+within 85% of the best that contains it, rather than the single best value,
+which on a plateau that flat is mostly noise. Sharpness is measured over the
+bounding box of the mat's printed field, where the cards are. On the Jetson it
+takes 11 to 14 s for 25 values. **It only counts over the mat:** with nothing
+in view it measured the same sharpness from 0 to 800 and kept 475, a number
+that means nothing. So when the mat is not found on entering, the sweep runs
+over the middle of the frame, where the mat is aimed, in case it was only too
+blurred for its markers, and the mat is looked for again; if it is still
+missing, the first look that finds it sweeps again over it and reads again,
+and what it read at the old focus is dropped.
+
 Combining a near-focus and a far-focus photograph was also considered, and is
 not needed: at this framing one focus value covers the whole mat. If a parking
 ever leaves part of the mat outside the depth of field, the version that fits
@@ -777,7 +792,7 @@ complexity spent on a case that does not happen. Concretely:
   requests and the VR stream. Drafting does not go through that or negotiate
   with it: it takes the device at 2592x1944 for the whole sub-mode and gives it
   back on leaving. No per-request resolution switch, no sharing protocol.
-- **Start-up is paid once.** The reopen, the autofocus settling and the database
+- **Start-up is paid once.** The reopen, the focus sweep and the database
   load happen on entering, not per pick, so a pick costs capture plus
   recognition, which is what keeps the draft pacing risk in PLAN manageable.
 - **Motors off** is part of entering the sub-mode, which is how the requirement
@@ -786,12 +801,24 @@ complexity spent on a case that does not happen. Concretely:
 **Its sibling is the vision tracking** (Marco, 2026-12-13). On the RDK X3 the
 autonomous mode becomes two sub-modes, vision and drafting, the way the
 user-controlled mode already has wheels, forward and inverse kinematics, and
-the panel's "next sub-mode" button moves between them. Today's
-`MODE_AUTONOMOUS_VISION` has no sub-modes, so 1.4 gives it its two. Being
+the panel's "next sub-mode" button moves between them. The old
+`autonomous_vision` mode had no sub-modes, so 1.4 renamed it `autonomous` and
+gave it its two. Being
 siblings makes them exclusive by construction, which is what the drafting
 needs: the tracking drives the wheels, and the drafting wants them off. The
 camera is not what keeps them apart, since the tracking uses the RDK X3's own
 camera, on its BPU, and the drafting the arm camera on the Jetson.
+
+**Vision comes first** (Marco, 2026-12-13), as before the split, so entering
+the autonomous mode still starts the tracking. I had proposed drafting first,
+because the way to the drafting sub-mode then passes through vision: from the
+user-controlled mode, "next mode" lands on vision, and "next sub-mode" on
+drafting. **That is a known risk:** for the moments it is in vision, the
+tracking can drive the wheels toward a target it sees, with the cards and the
+mat in front of the robot. The robot usually sits on its base with the wheels
+free, which is why it was accepted. If it ever bites, the order is set where
+the RDK X3 registers the sub-modes (`add_sub_mode`, whose `first=True` the
+vision sub-mode gets in `main_thread.py`).
 
 ### 10.4 Who tells whom what
 

@@ -19,7 +19,8 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 to 1.3 the same day.
+**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 to 1.3 the same day. 1.4 is
+written and deployed on both boards; its run through the mode switch waits for Marco at the robot.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -37,8 +38,10 @@ scores it against the labels: **152 of the 155 gate cards (98.1%), none
 wrong**, which passes the 98% gate by one card (overlaps, out of scope, not
 scored), on the photos shrunk to half as 0.10 settled. **On the Jetson** (1.1)
 it gives the same cards as on the PC, in 8 to 13 s for a full pack of 15, and
-since 1.2 it is deployed there as a submodule of the Jetson repo.
-306 tests passing, including a round trip
+since 1.2 it is deployed there as a submodule of the Jetson repo. Since 1.4 the
+Jetson app drives it in the drafting sub-mode (`card_drafting/` in the Jetson
+repo), after the library's own focus sweep (`runtime/focus_sweep.py`).
+316 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -94,7 +97,9 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 1.4**, the drafting sub-mode itself, on both boards.
+**Next action:** finish **task 1.4** at the robot, which needs Marco there: entering the
+drafting sub-mode passes through vision, whose tracking can drive the wheels. With the mat
+under the arm camera: enter it, check the focus sweep finds the mat, tap LOOK. Then **1.5**.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides)
 and the glare sweep (1.5 tries it).
 
@@ -748,12 +753,63 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       camera included: while drafting, the panel shows the drafting overlay
       instead. The "look and choose" trigger is a button on the touch panel,
       which already stays awake in the autonomous mode.
+
+      **Written and deployed 2026-12-13; not ticked until it has run at the
+      robot.** Commits: `robot_link` 12066bb (the mode and sub-mode names),
+      the RDK X3 repo 886bbb5, this repo 72f75fa and af52943, the Jetson repo
+      969e88e and f494374.
+      - **RDK X3:** the mode `autonomous_vision` became `autonomous`, with the
+        sub-modes `vision` (first, Marco's call: see
+        [DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)
+        for the risk it keeps) and `drafting`. `DraftMode` (`draft_mode.py`)
+        zeroes the wheels, switches the headlight on (and off on leaving only
+        if it was the one that switched it on), and sends `set_draft_mode`
+        on entering, on leaving and to every Jetson that connects. The vision
+        agent works only in its own sub-mode. The OLED says
+        "Auto: drafting, wheels off"; the Quest's select button cycles the
+        autonomous sub-modes too.
+      - **This library** got what the Jetson needed: the focus sweep
+        (`runtime/focus_sweep.py`, `configs/focus_sweep.toml`),
+        `Recognition.unread` (the cards seen but not read, for the red
+        outlines) and `CardRecogniser.locate` (the mat alone, found the way a
+        recognition finds it). Checked on the 0.7 photos: `unread` marks
+        exactly the 6 cards missed on 4 of the 20, and nothing on the others.
+      - **Jetson:** `DraftService` (`card_drafting/`) takes the arm camera
+        from the app (`UsbCamera.reserve`), opens it at 2592x1944 as the 0.7
+        session did (`configs/drafting.yaml`), runs the sweep and loads the
+        database on entering; a look is a fresh capture and a recognition.
+        The command handlers only queue: they run on the command channel's
+        receiver thread, and a recognition takes seconds. It publishes the
+        `draft` status, and while drafting the panel frame server sends its
+        stills (the capture with the cards read outlined in green and the
+        unread ones in red) instead of the camera's.
+      - **Touch panel:** a drafting screen replaces the eyes and the HUD in
+        the sub-mode: the still, the state, a LOOK button and the names the
+        last look read. Deliberately plain: the warped view of the mat and
+        the pick's name strip are 1.6.
+      - **The draft state is not loaded**: there is none before phase 3.
+      - **Measured on the robot**, with no mat in view and no light: the
+        connect-time `set_draft_mode` arrives at the Jetson app. Then
+        `DraftService` driven by hand, with the Jetson app stopped (so without
+        the hand-over from the app's camera, which the run at the robot still
+        has to show): ready 15 to 18 s after entering, of which the sweep is
+        11 to 14 s (25 focus values); a look 0.5 to 0.8 s when it finds no
+        mat; the camera closed on leaving.
+      - **The focus is set over the mat or not trusted.** With nothing in
+        view the sweep measured noise (the same sharpness from 0 to 800) and
+        settled on 475. So a mat not found on entering gets a sweep over the
+        middle of the frame and a second look, and if it is still missing,
+        the first look that finds it sweeps over it and reads again
+        ([DESIGN 4](DESIGN.md#4-physical-setup)).
+      - **1.5 no longer waits for the autofocus**, since the focus is locked
+        here: its settling only has to cover an arm that has just moved.
 - [ ] 1.5 Frame capture and the adaptive glare sweep: centre pose first, arm
       moves left and right only if cards are unresolved, best-of per card in mat
       coordinates. At every pose, a frame only counts once the sharpness over
-      the mat has stopped changing, since autofocus is left on and must not be
-      caught mid-move ([DESIGN 4](DESIGN.md#4-physical-setup)). The camera is
-      already open and settled from 1.4, so a pick pays for none of that. The
+      the mat has stopped changing, so that a camera still swaying from the
+      arm's move is not caught (the focus itself is locked by 1.4's sweep,
+      [DESIGN 4](DESIGN.md#4-physical-setup)). The camera is
+      already open and focused from 1.4, so a pick pays for none of that. The
       arm poses can be tried out over SSH with the robot on its base, as long
       as Marco is at the robot.
 - [ ] 1.6 The drafting view on the touch panel
