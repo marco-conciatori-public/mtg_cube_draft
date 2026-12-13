@@ -18,10 +18,14 @@ aruco_dictionary = "DICT_4X4_50"
 marker_size_mm = 18.0
 marker_ids = [0, 1, 2, 3]
 
+# [x, y, width, height] of the dark printed field, inside the white page margin. The
+# card finder works only inside it: the paper margin and the table beyond are not mat.
+field_mm = [5.0, 5.0, 410.0, 287.0]
+
 card_slot_rows = 3
 card_slot_columns = 5
 # [x, y, width, height] per slot, row-major from the top left. Advisory placement
-# guides only: recognition runs on contours, not on these rectangles.
+# guides only: recognition looks for the cards themselves, not at these rectangles.
 card_slots_mm = [
     [37.0, 7.0, 66.0, 91.0],
     [107.0, 7.0, 66.0, 91.0],
@@ -44,18 +48,26 @@ card_slots_mm = [
 id = 0
 position = "top_left"
 corners_mm = [[12.0, 12.0], [30.0, 12.0], [30.0, 30.0], [12.0, 30.0]]
+# [x, y, width, height] of the white patch around the marker, which is not a card.
+quiet_zone_mm = [8.0, 8.0, 26.0, 26.0]
 
 [[marker]]
 id = 1
 position = "top_right"
 corners_mm = [[390.0, 12.0], [408.0, 12.0], [408.0, 30.0], [390.0, 30.0]]
+# [x, y, width, height] of the white patch around the marker, which is not a card.
+quiet_zone_mm = [386.0, 8.0, 26.0, 26.0]
 
 [[marker]]
 id = 2
 position = "bottom_right"
 corners_mm = [[390.0, 267.0], [408.0, 267.0], [408.0, 285.0], [390.0, 285.0]]
+# [x, y, width, height] of the white patch around the marker, which is not a card.
+quiet_zone_mm = [386.0, 263.0, 26.0, 26.0]
 
 [[marker]]
 id = 3
 position = "bottom_left"
 corners_mm = [[12.0, 267.0], [30.0, 267.0], [30.0, 285.0], [12.0, 285.0]]
+# [x, y, width, height] of the white patch around the marker, which is not a card.
+quiet_zone_mm = [8.0, 263.0, 26.0, 26.0]

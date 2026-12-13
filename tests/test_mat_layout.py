@@ -148,6 +148,8 @@ def test_the_geometry_artifact_parses_as_toml_and_matches_the_layout():
     assert geometry['card_slot_rows'] == 1
     assert geometry['card_slot_columns'] == 2
     assert geometry['card_slots_mm'] == [[58.0, 20.0, 40.0, 60.0], [102.0, 20.0, 40.0, 60.0]]
+    # The page shrunk by its 5 mm margin.
+    assert geometry['field_mm'] == [5.0, 5.0, 190.0, 90.0]
 
     assert [entry['id'] for entry in geometry['marker']] == [0, 1, 2, 3]
     assert geometry['marker'][0]['position'] == 'top_left'
@@ -157,6 +159,8 @@ def test_the_geometry_artifact_parses_as_toml_and_matches_the_layout():
         [20.0, 20.0],
         [10.0, 20.0],
     ]
+    # The marker square grown by its 2 mm quiet zone.
+    assert geometry['marker'][0]['quiet_zone_mm'] == [8.0, 8.0, 14.0, 14.0]
 
 
 def test_the_geometry_artifact_keeps_whole_numbers_as_floats():

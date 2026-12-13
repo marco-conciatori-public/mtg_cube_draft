@@ -215,10 +215,14 @@ def geometry_toml(layout: MatLayout) -> str:
         f'marker_size_mm = {_number(layout.marker_size_mm)}',
         f'marker_ids = [{", ".join(str(marker.id) for marker in layout.markers)}]',
         '',
+        '# [x, y, width, height] of the dark printed field, inside the white page margin. The',
+        '# card finder works only inside it: the paper margin and the table beyond are not mat.',
+        f'field_mm = {_rectangle(layout.field)}',
+        '',
         f'card_slot_rows = {layout.card_slot_rows}',
         f'card_slot_columns = {layout.card_slot_columns}',
         '# [x, y, width, height] per slot, row-major from the top left. Advisory placement',
-        '# guides only: recognition runs on contours, not on these rectangles.',
+        '# guides only: recognition looks for the cards themselves, not at these rectangles.',
         f'card_slots_mm = {_rectangle_list(layout.card_slots)}',
         '',
     ]
@@ -230,6 +234,8 @@ def geometry_toml(layout: MatLayout) -> str:
             f'id = {marker.id}',
             f'position = "{marker.position}"',
             f'corners_mm = [{corners}]',
+            '# [x, y, width, height] of the white patch around the marker, which is not a card.',
+            f'quiet_zone_mm = {_rectangle(marker.quiet_zone)}',
             '',
         ]
 
@@ -413,13 +419,16 @@ def _rectangle_list(rectangles: tuple[Rectangle, ...]) -> str:
     if not rectangles:
         return '[]'
 
-    entries = ',\n    '.join(
-        f'[{_number(rectangle.x_mm)}, {_number(rectangle.y_mm)}, '
-        f'{_number(rectangle.width_mm)}, {_number(rectangle.height_mm)}]'
-        for rectangle in rectangles
-    )
+    entries = ',\n    '.join(_rectangle(rectangle) for rectangle in rectangles)
 
     return f'[\n    {entries},\n]'
+
+
+def _rectangle(rectangle: Rectangle) -> str:
+    return (
+        f'[{_number(rectangle.x_mm)}, {_number(rectangle.y_mm)}, '
+        f'{_number(rectangle.width_mm)}, {_number(rectangle.height_mm)}]'
+    )
 
 
 def _number(value: float) -> str:
