@@ -19,7 +19,7 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1 through 0.9 done (0.7 to 0.9 on 2026-12-13).
+**Current phase:** 0 done (0.7 to 0.10 on 2026-12-13); phase 1 next.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
@@ -34,7 +34,8 @@ saved photos by `offline/recognise_photos.py`): on the 0.7 session it names 166
 of the 191 cards and none wrongly. The harness (`offline/score_photos.py`)
 scores it against the labels: **152 of the 155 gate cards (98.1%), none
 wrong**, which passes the 98% gate by one card (overlaps, out of scope, not
-scored). 303 tests passing, including a round trip
+scored), on the photos shrunk to half as 0.10 settled. 305 tests passing,
+including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -90,10 +91,11 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 0.10**, in progress: the open questions of
-[DESIGN 13](DESIGN.md#13-open-questions) that the 0.7 photographs can answer,
-each by a scoring run. The three gate misses left are glare, not the hash or
-the thresholds.
+**Next action:** **task 1.1**, timing the recogniser on the Jetson on the 0.7
+photographs copied there. Over SSH, so no cards and no Marco needed. Two of
+0.10's answers are recommendations to keep things as they are, open to Marco's
+veto: the mat's dark field (enrollment decides) and the glare sweep (1.5 tries
+it).
 
 **Blocked on:** nothing.
 
@@ -575,7 +577,7 @@ match is much worse than a rejection, since a rejection can ask a human.
       and **the gate photos reach 152 of 155 (98.1%), 0 wrong: the gate
       passes**, by one card. The three left are Animate Dead and Yawgmoth's
       Will under the lamp's glare.
-- [ ] **0.10 Decision point.** Review accuracy. Settle the open questions in
+- [x] **0.10 Decision point.** Review accuracy. Settle the open questions in
       [DESIGN.md section 13](DESIGN.md#13-open-questions) that phase 0 can
       answer empirically: **how much resolution recognition really needs**,
       by downscaling the 2592x1944 photographs until accuracy drops (the
@@ -585,6 +587,36 @@ match is much worse than a rejection, since a rejection can ask a human.
       inset-crop percentage; hash size; margin threshold; and whether the mat's
       dark field is the right background or a mid-tone colour separates
       black-bordered cards better.
+
+      **Done 2026-12-13.** Each question got its own scoring run of the 0.7
+      photographs; the evidence is in DESIGN, where each answer sits.
+      - **Accuracy: the gate passes**, 152 of the 155 gate cards, none wrong.
+        The three misses are two cards a desk lamp washed out (photos 006 and
+        007); nothing the hash or the thresholds could recover.
+      - **Resolution: half** of 2592x1944, and down to a quarter scored the
+        same. Recognition shrinks the photo itself (`processing_scale` in
+        `configs/card_recogniser.toml`), the camera keeps capturing full size
+        ([DESIGN 13](DESIGN.md#13-open-questions)). Shrinking also found the
+        markers in the dim photo_002, so the photos kept apart went from 16 to
+        26 of 33. It saves no time.
+      - **Lens: no calibration**; cards match no worse towards the frame's
+        edge ([DESIGN 13](DESIGN.md#13-open-questions)).
+      - **Headlight: on** ([DESIGN 6](DESIGN.md#6-glare-handling)). Added to
+        1.4, which now switches it on.
+      - **Glare sweep: kept** as designed, not needed to pass the gate; only a
+        real second pose can say whether it gets around a lamp
+        ([DESIGN 6](DESIGN.md#6-glare-handling)).
+      - **Inset 4% and hash 16 x 16**, unchanged; 2%, 6%, 8%, 12 x 12 and
+        24 x 24 were all tried and none did better
+        ([DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08)).
+      - **Thresholds 68 bits and a margin of 18** (distance was 64), in the
+        same section.
+      - **Dark field: kept for now**, the enrollment pass to decide; its one
+        cost so far was Dark Ritual, which the smaller minimum blob found
+        ([DESIGN 13](DESIGN.md#13-open-questions)).
+
+      Beyond the wording: the scorer's own `image_scale` went, since the
+      recogniser's `processing_scale` does the same and two would multiply.
 
 ## Phase 1: recognition on the robot
 
@@ -619,7 +651,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)).
       Entering it switches the drive motors off, has the Jetson take the arm
       camera at 2592x1944, run the automatic focus sweep and lock the sharpest
-      value ([DESIGN 4](DESIGN.md#4-physical-setup)), and load the hash
+      value ([DESIGN 4](DESIGN.md#4-physical-setup)), switch the headlight on
+      ([DESIGN 6](DESIGN.md#6-glare-handling), added by 0.10), and load the hash
       database and draft state, and all
       of it stays up until the sub-mode is left, when the camera goes back to
       the Jetson app. No support for driving, vision tracking or the app's

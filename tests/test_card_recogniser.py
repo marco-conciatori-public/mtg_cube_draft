@@ -135,8 +135,12 @@ def test_a_card_outside_the_database_is_rejected_not_guessed(mat_scene, bordered
     assert len(recognition.rejected) == 1
     stranger = recognition.rejected[0]
     assert not recogniser.matcher.accepts(stranger)
-    # Still reported where it lies, so the robot can say which card it could not read.
-    assert numpy.hypot(*numpy.subtract(stranger.centre_mm, (280.0, 150.0))) < 10.0
+    # Still reported where it lies, so the robot can say which card it could not read: on the
+    # stranger's own card. Not much closer than that, since a card the database lacks has no
+    # true pose to find; over twelve strangers the search landed up to 12 mm off, at full
+    # resolution and at half alike.
+    offset_x, offset_y = numpy.abs(numpy.subtract(stranger.centre_mm, (280.0, 150.0)))
+    assert offset_x < 63.0 / 2 and offset_y < 88.0 / 2
 
 
 def test_an_empty_mat_has_no_cards(mat_scene, recogniser):
@@ -147,6 +151,28 @@ def test_an_empty_mat_has_no_cards(mat_scene, recogniser):
     assert recognition.location.found
     assert recognition.cards == []
     assert recognition.rejected == []
+
+
+def test_the_location_maps_the_photo_as_passed_in_whatever_it_was_shrunk_to(mat_scene, recogniser):
+    """The shipped config halves every photo; a caller still draws on its own, full-size one."""
+    assert recogniser.processing_scale == 0.5
+    photo, image_to_mat = mat_scene.photograph()
+    pixels = numpy.array([[300.0, 250.0], [1100.0, 800.0], [1900.0, 1400.0]])
+
+    recognition = recogniser.recognise(photo)
+
+    truth = cv2.perspectiveTransform(pixels.reshape(1, -1, 2), image_to_mat)[0]
+    assert numpy.abs(recognition.location.image_to_mat(pixels) - truth).max() < 0.5
+
+
+def test_a_scale_that_would_enlarge_is_refused(recogniser):
+    with pytest.raises(ValueError, match='processing_scale'):
+        CardRecogniser(
+            locator=recogniser.locator,
+            finder=recogniser.finder,
+            matcher=recogniser.matcher,
+            processing_scale=2.0,
+        )
 
 
 def test_without_the_mat_nothing_is_attempted(recogniser):

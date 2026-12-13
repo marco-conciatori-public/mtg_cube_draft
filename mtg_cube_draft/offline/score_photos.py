@@ -159,13 +159,12 @@ def score_session(parameters: dict[str, Any]) -> list[PhotoScore]:
     photos = select_photos(load_session(session_folder), names=parameters['photo_names'])
     oracle_ids = label_oracle_ids(photos=photos, database=database)
     apart = {Path(name).stem for name in parameters['photos_apart']}
-    scale = float(parameters['image_scale'])
     output_folder = _output_folder(parameters=parameters, session_folder=session_folder)
     output_folder.mkdir(parents=True, exist_ok=True)
 
     scores = []
     for photo in photos:
-        image = _scaled(card_image.read_image(photo.path), scale=scale)
+        image = card_image.read_image(photo.path)
         recognition = recogniser.recognise(image)
         photo_score = judge(
             photo=photo, recognition=recognition, oracle_ids=oracle_ids, apart=photo.stem in apart
@@ -333,7 +332,8 @@ def report(
     lines = [
         f'Session {session_folder.name}, {len(scores)} photos, scored {datetime.now():%Y-%m-%d %H:%M}.',
         f'Recogniser: maximum distance {recogniser_parameters["maximum_distance"]}, minimum margin '
-        f'{recogniser_parameters["minimum_margin"]}, image scale {float(parameters["image_scale"]):g}.',
+        f'{recogniser_parameters["minimum_margin"]}, processing scale '
+        f'{float(recogniser_parameters["processing_scale"]):g}.',
         '',
     ]
     for score in scores:
@@ -603,16 +603,6 @@ def _draw_panel(canvas, lines, origin, text_scale, centre=None, colour=_TEXT_COL
 
 def _pixels(points: numpy.ndarray) -> numpy.ndarray:
     return numpy.round(points).astype(numpy.int32).reshape(-1, 1, 2)
-
-
-def _scaled(image: numpy.ndarray, scale: float) -> numpy.ndarray:
-    """The photo at a fraction of its resolution, which is how 0.10 asks how much is needed."""
-    if scale == 1.0:
-        return image
-    if not 0.0 < scale <= 1.0:
-        raise ValueError(f'image_scale shrinks the photos, so it must be in (0, 1], got {scale}.')
-
-    return cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 
 
 def _output_folder(parameters: dict[str, Any], session_folder: Path) -> Path:

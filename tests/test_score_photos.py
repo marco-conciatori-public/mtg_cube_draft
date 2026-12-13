@@ -238,32 +238,3 @@ def test_the_gate_passes_when_every_card_is_recognised(session, tmp_path):
     summary = (tmp_path / 'scoring' / 'summary.txt').read_text(encoding='utf-8')
     assert 'PASSED' in summary and 'NOT PASSED' not in summary
     assert not (tmp_path / 'scoring' / 'photo_001.jpg').exists()
-
-
-def test_photos_can_be_scored_at_a_lower_resolution(session, tmp_path):
-    folder, database_path = session
-
-    scores = score_photos.main(
-        session_folder=str(folder),
-        database_input=str(database_path),
-        output_folder=str(tmp_path / 'scoring'),
-        photo_names=['photo_001'],
-        image_scale=0.8,
-        write_images=False,
-        verbose=0,
-    )
-
-    assert scores[0].count(score_photos.RECOGNISED) == 2
-
-
-def test_a_scale_that_would_enlarge_is_refused(session, tmp_path):
-    folder, database_path = session
-
-    with pytest.raises(ValueError, match='image_scale'):
-        score_photos.main(
-            session_folder=str(folder),
-            database_input=str(database_path),
-            output_folder=str(tmp_path / 'scoring'),
-            image_scale=1.5,
-            verbose=0,
-        )

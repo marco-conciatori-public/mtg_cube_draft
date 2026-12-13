@@ -31,7 +31,9 @@ with the hash itself finding each card's exact pose.** No neural network. The
 first design found card outlines and hashed what was inside them; 0.8 replaced
 that, for reasons in [2.5](#25-why-the-hash-finds-the-pose-08).
 
-Pipeline:
+Pipeline, run on the photo **shrunk to half** of the camera's 2592x1944
+(`processing_scale`), since 0.10 found that recognises as many cards and finds
+the markers in dimmer light ([13](#13-open-questions)):
 
 1. Locate the mat via its ArUco corner markers, compute the image-to-mat
    homography, and rectify to a flat top-down view. Everything outside the mat
@@ -66,10 +68,11 @@ Pipeline:
    7 x 7 shifts of 1.5 mm by 5 turns of 1.5 degrees; then two finer 3 x 3 x 3
    stages, down to 0.4 mm and 0.4 degrees. A seed that finds nothing gets a
    wider grid: 11 x 11 shifts of 2.4 mm by 5 turns of 3 degrees.
-4. **Accept or reject.** Accepted when the best distance is at most 64 bits
+4. **Accept or reject.** Accepted when the best distance is at most 68 bits
    **and** the nearest image of a *different* card is at least 18 bits further
-   (the margin). Otherwise the card is **rejected** rather than guessed, and
-   reported with its best guess and its position.
+   (the margin), both set by 0.10 ([2.5](#25-why-the-hash-finds-the-pose-08)).
+   Otherwise the card is **rejected** rather than guessed, and reported with its
+   best guess and its position.
 5. **Explain away.** An accepted card is erased from the face mask and the
    blobs are found again, so the rest of a merged blob gets seeds of its own.
    Repeat until a pass accepts nothing. A cube holds one copy of each card, so
@@ -191,6 +194,22 @@ bits or more, rejected by the distance threshold, though one had a margin of 20;
 so at these thresholds the distance does the rejecting and the margin is the
 second line, for a card the database does not hold. Scoring proper, with the
 three photos kept apart from the gate, is 0.9's.
+
+**Hash size and inset, settled by 0.10: 16 x 16 and 4%, as they were.** Each
+was rebuilt and scored on the gate photos at full size. At 12 x 12 (144 bits)
+the hash told cards apart too poorly: 142 of 155 at thresholds scaled to the
+bits, and 14 wrong; even the best thresholds with nothing wrong reached only
+142. At 24 x 24 (576 bits) it was no better, 152 at its best thresholds, and
+twice as slow. The inset at 2%, 6% and 8% gave 150, 151 and 152 against 152 at
+4%, and at 2% one card in the photos kept apart came out wrong.
+
+**Thresholds, settled by 0.10 at half size: 68 bits and a margin of 18.** Correct
+cards came in at 66 bits at most with margins of 20 or more, and wrong best
+guesses at 72 or more with margins of 12 at most. The distance gap is narrow,
+which is why both rules stay: a wrong guess would need to pass both. A margin
+of 16 traded one glare card found for another lost. All of it was tuned on the
+same 155 cards it is judged on, 30 distinct; the enrollment pass is the first
+test on the whole cube.
 
 **Rejected on the way:** an 8 x 8 sub-hash as a cheap first filter. At 64 bits
 the nearest *other* card is only 10 to 15 bits away, so it cannot shortlist
@@ -527,10 +546,29 @@ came back unresolved**. Most packs resolve in one shot, saving several seconds
 per pick on the common path. Arm motion plus settle time is slow, so it should
 not be paid unconditionally.
 
+**Kept by 0.10, but not needed to pass.** A single shot passes the phase 0 gate
+(152 of 155 cards). The three it misses are the two cards a desk lamp washed
+out, low across the cards in photos 006 and 007, and photo 007 is the same
+scene with the headlight on: the glare comes from the lamp, so another pose of
+the camera is what could get around it, and the photographs, all from one pose,
+cannot test that. Since the sweep only runs when a card is left unresolved, it
+costs nothing when the light is good, so it stays as designed and 1.5 tries it
+on the robot. Keeping lamps off the side of the mat is the cheaper fix.
+
 **Best-of per card, not per frame.** Each card independently keeps its best
 match across poses, since the specular hotspot sits on different cards in each
 shot. Associating a card across poses is trivial in mat coordinates via the
 ArUco homography.
+
+**Answered by 0.10: headlight on.** The rest of this section is the reasoning
+before the photographs, kept because it was wrong in an instructive way. Scored
+at full size, the headlight never cost a card: under the ceiling light, the
+three scenes shot both ways found the same cards at the same distances (a
+median within one bit). In the dim room it was the difference between 15 cards
+and none, the shot without it having lost two markers (15 against 10 at half
+size, where the markers are found); with the lamp low across the cards it found
+one card more (13 of 14 against 12) and matched the rest closer (a median of 27
+bits against 32). So drafting switches it on.
 
 **The headlight may hurt more than it helps** for the wide shot. A bright point
 source aimed at sleeved cards produces specular blowout. If room lighting is
@@ -791,6 +829,13 @@ interpreters. See [10.2](#102-which-board-runs-the-recognition).
   frame's corner. The card finder absorbs it with a 3 mm inset on the field and
   the pose search with its reach, so nothing has failed on it yet; 0.10 decides
   whether the calibration pass is worth it.
+
+  **Answered by 0.10: no.** Distortion would show as cards matching worse the
+  further they lie from the frame's centre, and they do not: over the 152 cards
+  of the gate photos the correlation is 0.08, and the cards nearest marker 0, at
+  the mat's top-left, match at a median of 23 bits against 24 elsewhere. The mat
+  fills only the middle of the frame (no card lies more than 60% of the way to
+  a corner), which is where a lens bows least.
 - **Which camera, given [4](#4-physical-setup)?** **Answered 2026-09-19:** a
   better USB camera on the arm, an InnoMaker U20-16MP-AF at 2592x1944, measured
   at 4.00 to 5.34 px/mm on the mat once parked. The robot's 0.3MP camera could
@@ -798,13 +843,27 @@ interpreters. See [10.2](#102-which-board-runs-the-recognition).
   chassis and on the other board, was never needed. What stays open is how much
   of that resolution recognition actually uses, which 0.10 answers by
   downscaling the 0.7 photographs.
+
+  **Answered by 0.10: half.** Shrunk to three quarters, half, three eighths
+  and a quarter, the gate photos gave 151, 152, 152 and 152 of 155, against 152
+  at full size, and none wrong at any scale. The hash only looks at 64 x 64
+  pixels, so the card window's 58 mm short side needs about 1.1 px/mm; half
+  gives 1.9 to 2.7, a quarter falls short of it on the mat's far edge. Shrinking
+  also helped where nothing was expected: from half down, the markers were found
+  in the dim photo_002, where the full size lost two, so the photos kept apart
+  from the gate went from 16 to 26 of 33. It does not save time, since the
+  search runs in mat millimetres whatever the photo's size. **The camera still
+  captures at 2592x1944** and recognition shrinks it: a native lower mode bins
+  and compresses differently and was never tested, and a close-up for OCR
+  ([1.8 in PLAN](PLAN.md)) wants the full frame.
 - Dragon Shield **Matte** or **Classic**? Decides how much the glare sweep
   matters.
 - ~~What Python version does the Jetson repo target?~~ **Answered December
   2026:** CPython 3.12 in a uv venv, since the Jetson's reinstall
   ([11](#11-tooling-and-python-versions)). It no longer argues for the RDK X3
   in [10.2](#102-which-board-runs-the-recognition).
-- Headlight on or off for the wide shot?
+- ~~Headlight on or off for the wide shot?~~ **On**, answered by 0.10 in
+  [6](#6-glare-handling).
 - **Is a dark field actually the right background?** [4](#4-physical-setup) picks
   it so card edges pop by contrast, but the contour stage sees a modern card's
   own black border against it, which is the low-contrast case rather than the
@@ -822,6 +881,17 @@ interpreters. See [10.2](#102-which-board-runs-the-recognition).
   off black borders would still make the seeds better and the merged and
   partial blobs rarer, which is where the 0.7 misses and the slow photos are.
   It stays a 0.10 question, now with that as the criterion.
+
+  **Evidence from 0.10, and a recommendation rather than an answer:** every
+  photograph is on the dark field, so they cannot compare it with another. What
+  they show is where it costs. Of the gate's misses, none is a black border lost
+  against the field; the remaining three are glare. Dark Ritual, a dark card
+  in a black sleeve, came out as fragments of a face and was missed until the
+  smallest blob searched went down from 1200 to 800 mm²; that is exactly the
+  case a mid-tone field would make robust. **Keep the dark field for now** and
+  let the enrollment pass ([3.1](#31-enrollment-pass)), which sees every black
+  card of the cube, decide: if dark cards are missed there, reprint with a
+  mid-tone field.
 - **What OpenCV version do the boards actually have, and does it include
   `cv2.aruco`?** Ubuntu 20.04's `python3-opencv` is 4.2, which predates the
   `cv2.aruco.ArucoDetector` class introduced in 4.7. If the board is on 4.2, the

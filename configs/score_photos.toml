@@ -23,9 +23,8 @@ photo_names = []
 # only two markers, 011 is darker than any real draft, 013 has a lamp glaring into the camera.
 photos_apart = ["photo_002", "photo_011", "photo_013"]
 
-# Shrink every photo by this factor before recognising it, 1.0 for full resolution. This is
-# how 0.10 finds out how much of the camera's resolution recognition actually uses.
-image_scale = 1.0
+# The resolution recognition runs at is the recogniser's processing_scale, in the
+# recogniser_config above: point that at a copy to score another.
 
 # --- the gate ----------------------------------------------------------------------------
 # Phase 0 passes when the gate photos have at least this share of their cards recognised ...

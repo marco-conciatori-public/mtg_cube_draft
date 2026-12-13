@@ -78,10 +78,21 @@ class Recognition:
 
 
 class CardRecogniser:
-    def __init__(self, locator: MatLocator, finder: CardFinder, matcher: CardMatcher) -> None:
+    def __init__(
+        self, locator: MatLocator, finder: CardFinder, matcher: CardMatcher, processing_scale: float = 1.0
+    ) -> None:
+        if not 0.0 < processing_scale <= 1.0:
+            raise ValueError(
+                f'processing_scale shrinks the photo, so it must be in (0, 1], got {processing_scale}.'
+            )
+
         self.locator = locator
         self.finder = finder
         self.matcher = matcher
+        # Every photo is shrunk by this factor before anything else. Task 0.10 found half the
+        # camera's 2592x1944 recognises as many cards as the whole of it, and finds the mat's
+        # markers in a dim photo where the full resolution lost two (DESIGN.md section 13).
+        self.processing_scale = float(processing_scale)
 
     @classmethod
     def from_config(
@@ -135,14 +146,29 @@ class CardRecogniser:
             wide_grid=wide_grid,
         )
 
-        return cls(locator=locator, finder=finder, matcher=matcher)
+        return cls(
+            locator=locator, finder=finder, matcher=matcher, processing_scale=parameters['processing_scale']
+        )
 
     def recognise(self, image: numpy.ndarray) -> Recognition:
+        """
+        Every card on the mat in ``image``.
+
+        The location in the result maps the pixels of ``image`` as it was passed in, whatever
+        ``processing_scale`` shrank it to, so a caller can draw on its own photo.
+        """
         started = time.monotonic()
+        scale = self.processing_scale
+        if scale != 1.0:
+            image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         location = self.locator.locate(image)
         if not location.found:
             return Recognition(
-                location=location, cards=[], rejected=[], seconds=time.monotonic() - started, searches=0
+                location=_unscaled(location, scale=scale),
+                cards=[],
+                rejected=[],
+                seconds=time.monotonic() - started,
+                searches=0,
             )
 
         face_map = self.finder.face_map(image=image, location=location)
@@ -178,7 +204,7 @@ class CardRecogniser:
         cards, repeated = _one_per_name(accepted)
 
         return Recognition(
-            location=location,
+            location=_unscaled(location, scale=scale),
             cards=cards,
             rejected=rejected + repeated,
             seconds=time.monotonic() - started,
@@ -215,6 +241,21 @@ def load_parameters(path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
         resolved = paths.from_root(str(resolved))
 
     return config.read_toml(resolved)
+
+
+def _unscaled(location: MatLocation, scale: float) -> MatLocation:
+    """The same location, mapping the pixels of the photo before it was shrunk by ``scale``."""
+    if scale == 1.0 or location.homography is None:
+        return location
+
+    return MatLocation(
+        homography=location.homography @ numpy.diag([scale, scale, 1.0]),
+        markers_found=location.markers_found,
+        markers_missing=location.markers_missing,
+        markers_duplicated=location.markers_duplicated,
+        reprojection_error_mm=location.reprojection_error_mm,
+        reason=location.reason,
+    )
 
 
 def _one_per_name(matches: List[CardMatch]) -> Tuple[List[CardMatch], List[CardMatch]]:
