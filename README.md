@@ -23,8 +23,8 @@ submodule.
 | Path | Runs on | Contents |
 |---|---|---|
 | `mtg_cube_draft/offline/` | development PC only | Scryfall download, hash database construction, mat generation, test harness, accuracy reports |
-| `mtg_cube_draft/runtime/` | the robot | detection, matching, draft state, pick engine. Lean dependencies, Python 3.8 syntax |
-| `mtg_cube_draft/paths.py`, `config.py` | both | project-root path anchoring and TOML config loading, so they follow the stricter runtime rules |
+| `mtg_cube_draft/runtime/` | the robot (the Jetson) | detection, matching, draft state, pick engine. Lean dependencies: OpenCV and numpy |
+| `mtg_cube_draft/paths.py`, `config.py` | both | project-root path anchoring and TOML config loading, so they keep to the runtime's dependencies |
 | `configs/` | both | TOML configuration, one file per script, with a usable default for every parameter |
 
 `configs/mat_geometry.toml` is the exception to "one file per script": it is a generated,
@@ -88,13 +88,12 @@ uv sync --all-extras     # runtime + offline dependencies
 uv run pytest            # tests
 uv run ruff check .      # lint
 uv run ruff format .     # format
-uv run vermin mtg_cube_draft   # hard check that robot-bound code is Python 3.8 safe
 ```
 
-`ruff` defaults to a `py38` target repo-wide; `mtg_cube_draft/offline/ruff.toml` and
-`tests/ruff.toml` lift it to `py312` for the two PC-only halves. Ruff's target guides its
-rules but does not reject newer syntax, which is why `vermin` is the actual gate. See
-[docs/DESIGN.md section 11](docs/DESIGN.md#11-tooling-and-python-versions).
+Everything is Python 3.12, the robot included: the Jetson runs `runtime/` from its own uv
+venv on 3.12, with `opencv-python` 5.1, the same versions the PC develops against. Until task
+1.1 the robot-bound code kept to Python 3.8 for the RDK X3, checked by `vermin`; see
+[docs/DESIGN.md section 11](docs/DESIGN.md#11-tooling-and-python-versions) for why that went.
 
 ## Related repos
 

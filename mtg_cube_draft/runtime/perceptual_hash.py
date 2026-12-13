@@ -14,8 +14,6 @@ microseconds, which is the whole argument for this approach over a neural networ
 
 Written on ``cv2.dct`` rather than by taking on ``imagehash``: it is a dozen lines, and
 imagehash would drag scipy and PyWavelets onto an ARM board to compute them.
-
-Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
 
 import cv2

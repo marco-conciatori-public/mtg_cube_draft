@@ -17,13 +17,11 @@ among the rejections.
 Every rejection is kept, with its best guess, distances and pose. The robot cannot act on a
 guess, but it can tell Marco which card it could not read, and the 0.9 harness needs to see what
 was nearly accepted to tune the thresholds.
-
-Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
 
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any
 
 import cv2
 import numpy
@@ -51,11 +49,11 @@ class Recognition:
     def __init__(
         self,
         location: MatLocation,
-        cards: List[CardMatch],
-        rejected: List[CardMatch],
+        cards: list[CardMatch],
+        rejected: list[CardMatch],
         seconds: float,
         searches: int,
-        face_mask: Optional[numpy.ndarray] = None,
+        face_mask: numpy.ndarray | None = None,
         face_mask_pixels_per_mm: float = 0.0,
     ) -> None:
         self.location = location
@@ -73,7 +71,7 @@ class Recognition:
         self.face_mask_pixels_per_mm = face_mask_pixels_per_mm
 
     @property
-    def names(self) -> List[str]:
+    def names(self) -> list[str]:
         return [card.name for card in self.cards]
 
 
@@ -99,7 +97,7 @@ class CardRecogniser:
         cls,
         geometry: MatGeometry,
         database: HashDatabase,
-        path: Optional[Union[str, Path]] = None,
+        path: str | Path | None = None,
         **overrides: Any,
     ) -> 'CardRecogniser':
         """Build from ``configs/card_recogniser.toml``, or another file, with any values overridden."""
@@ -110,7 +108,7 @@ class CardRecogniser:
 
     @classmethod
     def from_parameters(
-        cls, parameters: Dict[str, Any], geometry: MatGeometry, database: HashDatabase
+        cls, parameters: dict[str, Any], geometry: MatGeometry, database: HashDatabase
     ) -> 'CardRecogniser':
         """Build from a flat config dict, the keys being those of ``configs/card_recogniser.toml``."""
         locator = MatLocator(geometry=geometry, minimum_markers=parameters['minimum_markers'])
@@ -124,7 +122,7 @@ class CardRecogniser:
             face_area_mm2=parameters['face_area_mm2'],
             minimum_blob_area_mm2=parameters['minimum_blob_area_mm2'],
         )
-        wide_grid = None  # type: Optional[SearchGrid]
+        wide_grid: SearchGrid | None = None
         if parameters['wide_search']:
             wide_grid = SearchGrid(
                 reach_mm=parameters['wide_reach_mm'],
@@ -174,9 +172,9 @@ class CardRecogniser:
         face_map = self.finder.face_map(image=image, location=location)
         initial_mask = face_map.mask.copy()
         view = PhotoView(image=image, image_to_mat=location.homography)
-        accepted = []  # type: List[CardMatch]
-        rejected = []  # type: List[CardMatch]
-        tried = set()  # type: Set[Tuple[int, int, int]]
+        accepted: list[CardMatch] = []
+        rejected: list[CardMatch] = []
+        tried: set[tuple[int, int, int]] = set()
         searches = 0
         progress = True
         while progress:
@@ -214,10 +212,10 @@ class CardRecogniser:
         )
 
     def _best_in_blob(
-        self, view: PhotoView, seeds: List[CardSeed], tried: Set[Tuple[int, int, int]]
-    ) -> Tuple[Optional[CardMatch], int]:
+        self, view: PhotoView, seeds: list[CardSeed], tried: set[tuple[int, int, int]]
+    ) -> tuple[CardMatch | None, int]:
         """The first accepted match among the untried seeds, or else the closest one."""
-        best = None  # type: Optional[CardMatch]
+        best: CardMatch | None = None
         searches = 0
         for seed in seeds:
             if seed.key() in tried:
@@ -234,7 +232,7 @@ class CardRecogniser:
         return best, searches
 
 
-def load_parameters(path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
+def load_parameters(path: str | Path | None = None) -> dict[str, Any]:
     """The recognition parameters, by default from the shared ``configs/card_recogniser.toml``."""
     resolved = Path(path) if path is not None else paths.config_folder() / _PARAMETERS_FILE
     if not resolved.is_absolute():
@@ -258,9 +256,9 @@ def _unscaled(location: MatLocation, scale: float) -> MatLocation:
     )
 
 
-def _one_per_name(matches: List[CardMatch]) -> Tuple[List[CardMatch], List[CardMatch]]:
-    kept = {}  # type: Dict[str, CardMatch]
-    repeated = []  # type: List[CardMatch]
+def _one_per_name(matches: list[CardMatch]) -> tuple[list[CardMatch], list[CardMatch]]:
+    kept: dict[str, CardMatch] = {}
+    repeated: list[CardMatch] = []
     for match in sorted(matches, key=lambda candidate: candidate.distance):
         if match.oracle_id in kept:
             repeated.append(match)

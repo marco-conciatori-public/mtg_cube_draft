@@ -13,12 +13,11 @@ ARM core. It is also small: 2083 rows of 256 bits is 67 kB of hash.
 a container at all. A database built with a 4% inset and a robot cropping 6% would produce
 hashes that never match, with nothing anywhere to say why. Recording them lets 0.8 check
 instead of assume, with :meth:`normalization_matches`.
-
-Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Tuple, Union
+from typing import Any
 
 import numpy
 
@@ -84,7 +83,7 @@ class HashDatabase:
 
         return same_hash_size and abs(float(inset_fraction) - self.inset_fraction) <= tolerance
 
-    def row(self, index: int) -> Dict[str, str]:
+    def row(self, index: int) -> dict[str, str]:
         """One row as a plain dict, for reporting and for the 0.9 annotated output."""
         return {
             'name': str(self.names[index]),
@@ -93,7 +92,7 @@ class HashDatabase:
             'face': str(self.faces[index]),
         }
 
-    def save(self, path: Union[str, Path]) -> None:
+    def save(self, path: str | Path) -> None:
         """Write the artifact. Opened as a file so numpy cannot rename it to end in .npz."""
         with open(str(path), 'wb') as database_file:
             numpy.savez_compressed(
@@ -110,7 +109,7 @@ class HashDatabase:
             )
 
     @classmethod
-    def load(cls, path: Union[str, Path]) -> 'HashDatabase':
+    def load(cls, path: str | Path) -> 'HashDatabase':
         """
         Read an artifact written by :meth:`save`.
 
@@ -137,7 +136,7 @@ class HashDatabase:
 
 
 def from_rows(
-    rows: Iterable[Tuple[numpy.ndarray, Dict[str, Any]]],
+    rows: Iterable[tuple[numpy.ndarray, dict[str, Any]]],
     hash_size: int,
     inset_fraction: float,
 ) -> HashDatabase:
@@ -162,11 +161,11 @@ def from_rows(
     )
 
 
-def _text_column(rows: Iterable[Tuple[numpy.ndarray, Dict[str, Any]]], key: str) -> numpy.ndarray:
+def _text_column(rows: Iterable[tuple[numpy.ndarray, dict[str, Any]]], key: str) -> numpy.ndarray:
     return numpy.array([str(card.get(key) or '') for _, card in rows])
 
 
-def duplicate_hash_conflicts(database: HashDatabase) -> List[List[str]]:
+def duplicate_hash_conflicts(database: HashDatabase) -> list[list[str]]:
     """
     Rows whose hash is identical but whose card is not.
 

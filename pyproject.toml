@@ -17,9 +17,6 @@ dependencies = [
     # ArUco is in the main package since 4.7, so no contrib build is needed.
     "opencv-python>=5.1,<6",
     "numpy>=1.26",
-    # tomllib is stdlib from 3.11. The marker never fires on the development PC,
-    # it is here to document what the older robot interpreters need.
-    "tomli>=2.0; python_version < '3.11'",
 ]
 
 [project.optional-dependencies]
@@ -37,9 +34,6 @@ dev = [
     "pypdf>=6.14.2",
     "pytest>=8.0",
     "ruff>=0.6",
-    # Hard check that runtime/ really is Python 3.8 compatible. Ruff's
-    # target-version guides lint rules but does not reject newer syntax.
-    "vermin>=1.6",
 ]
 
 [build-system]

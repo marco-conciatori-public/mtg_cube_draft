@@ -15,23 +15,15 @@ never to the working directory.
 
 Config files use flat top-level keys. Nested TOML tables load fine and are returned as
 dicts, but they get no command line override, so keep anything tunable at the top level.
-
-Annotations here are deliberately ``typing.Dict`` / ``typing.Optional`` rather than
-``dict[...]`` / ``X | None``: this module is shared with the robot, where the interpreter
-can be as old as 3.8. See ``vermin.ini``.
 """
 
 import argparse
 import copy
+import tomllib
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 from . import paths
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # Python 3.8 to 3.10, where tomllib does not exist yet
-    import tomli as tomllib
 
 _TRUE_STRINGS = frozenset({'true', 't', 'yes', 'y', 'on', '1'})
 _FALSE_STRINGS = frozenset({'false', 'f', 'no', 'n', 'off', '0'})
@@ -40,12 +32,12 @@ _VERBOSE_PRINT_LEVEL = 3
 
 
 def import_args(
-    toml_path: Optional[Union[str, Path]] = None,
-    caller_name: Optional[str] = None,
-    config_folder: Optional[Union[str, Path]] = None,
+    toml_path: str | Path | None = None,
+    caller_name: str | None = None,
+    config_folder: str | Path | None = None,
     read_from_command_line: bool = False,
     **kwargs: Any,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Load a script's parameters. See the module docstring for the priority rules.
 
@@ -88,7 +80,7 @@ def import_args(
     return data_dict
 
 
-def read_toml(toml_path: Union[str, Path]) -> Dict[str, Any]:
+def read_toml(toml_path: str | Path) -> dict[str, Any]:
     """Read a TOML file into a dict, with an explanatory error if it is missing."""
     toml_path = Path(toml_path)
     if not toml_path.is_file():
@@ -102,7 +94,7 @@ def read_toml(toml_path: Union[str, Path]) -> Dict[str, Any]:
         return tomllib.load(config_file)
 
 
-def from_command_line(default_data_dict: Dict[str, Any]) -> Dict[str, Any]:
+def from_command_line(default_data_dict: dict[str, Any]) -> dict[str, Any]:
     """Layer ``--key value`` overrides on top of the values already loaded from the file."""
     parser = argparse.ArgumentParser(
         description='Every argument is optional and overrides the matching value in the TOML '
@@ -121,7 +113,7 @@ def from_command_line(default_data_dict: Dict[str, Any]) -> Dict[str, Any]:
     return updated_data_dict
 
 
-def from_function_arguments(default_data_dict: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
+def from_function_arguments(default_data_dict: dict[str, Any], **kwargs: Any) -> dict[str, Any]:
     """Layer Python keyword arguments on top, the highest priority source."""
     updated_data_dict = copy.deepcopy(default_data_dict)
     updated_data_dict.update(kwargs)

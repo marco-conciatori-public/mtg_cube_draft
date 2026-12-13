@@ -25,11 +25,7 @@ Three kinds of blob come out, and each gets its own seeds:
 - **several faces merged**, through white sleeves, gold borders or the sheen on black sleeves:
   split into as many clusters as the area holds faces, each cluster's angle read from the
   direction of the edges inside it (frames, art and text boxes all run along the card's axes).
-
-Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
-
-from typing import List, Tuple
 
 import cv2
 import numpy
@@ -37,8 +33,8 @@ import numpy
 from mtg_cube_draft.runtime.mat_geometry import MatGeometry
 from mtg_cube_draft.runtime.mat_locator import MatLocation
 
-Point = Tuple[float, float]
-Size = Tuple[float, float]
+Point = tuple[float, float]
+Size = tuple[float, float]
 
 # Width x height of the printed face inside a card's black border, in mm. Measured on the
 # database images: the border is 2.5 to 3.4 mm at the sides and up to 6 mm at the bottom.
@@ -74,7 +70,7 @@ class CardSeed:
         self.centre_mm = (float(centre_mm[0]), float(centre_mm[1]))
         self.angle_degrees = normalise_angle(angle_degrees)
 
-    def key(self) -> Tuple[int, int, int]:
+    def key(self) -> tuple[int, int, int]:
         """Seeds this close together are the same attempt: 2 mm and 3 degrees."""
         return (
             round(self.centre_mm[0] / 2.0),
@@ -94,7 +90,7 @@ class FaceMap:
     def __init__(
         self,
         mask: numpy.ndarray,
-        gradients: Tuple[numpy.ndarray, numpy.ndarray],
+        gradients: tuple[numpy.ndarray, numpy.ndarray],
         pixels_per_mm: float,
         face_size_mm: Size,
         sleeve_size_mm: Size,
@@ -109,7 +105,7 @@ class FaceMap:
         self.minimum_blob_area_mm2 = minimum_blob_area_mm2
         self.face_area_mm2 = face_area_mm2
 
-    def blobs(self) -> List[numpy.ndarray]:
+    def blobs(self) -> list[numpy.ndarray]:
         """Outer contours of the face regions still unexplained, in flat-view pixels."""
         contours, _ = cv2.findContours(self.mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         minimum_area = self.minimum_blob_area_mm2 * self.pixels_per_mm**2
@@ -121,7 +117,7 @@ class FaceMap:
         polygon = numpy.round(numpy.asarray(corners_mm) * self.pixels_per_mm).astype(numpy.int32)
         cv2.fillPoly(self.mask, [polygon], 0)
 
-    def seeds(self, contour: numpy.ndarray) -> List[CardSeed]:
+    def seeds(self, contour: numpy.ndarray) -> list[CardSeed]:
         """Rough poses for the card or cards in one blob, the likeliest first."""
         area_mm2 = cv2.contourArea(contour) / self.pixels_per_mm**2
         centre, angle, size = self._rotated_box(contour.reshape(-1, 2))
@@ -148,7 +144,7 @@ class FaceMap:
 
     def _partial_face_seeds(
         self, contour: numpy.ndarray, centre: Point, angle: float, size: Size
-    ) -> List[CardSeed]:
+    ) -> list[CardSeed]:
         """
         A card flush with each edge and corner of the blob, the card either way round.
 
@@ -182,7 +178,7 @@ class FaceMap:
 
         return seeds
 
-    def _cluster_seeds(self, contour: numpy.ndarray, count: int) -> List[CardSeed]:
+    def _cluster_seeds(self, contour: numpy.ndarray, count: int) -> list[CardSeed]:
         """Split a merged blob into ``count`` faces, each with its own angle."""
         blob = self._fill(contour)
         # Every other pixel is plenty for k-means, and four times quicker.
@@ -229,7 +225,7 @@ class FaceMap:
 
         return blob
 
-    def _rotated_box(self, points: numpy.ndarray) -> Tuple[Point, float, Size]:
+    def _rotated_box(self, points: numpy.ndarray) -> tuple[Point, float, Size]:
         """Centre, angle and size in mm of the smallest rotated rectangle, portrait way up."""
         (centre_x, centre_y), (width, height), angle = cv2.minAreaRect(points.astype(numpy.float32))
         if width > height:
@@ -377,7 +373,7 @@ def field_model(lab: numpy.ndarray, region: numpy.ndarray) -> numpy.ndarray:
     return numpy.ascontiguousarray(background)
 
 
-def axes(angle_degrees: float) -> Tuple[numpy.ndarray, numpy.ndarray]:
+def axes(angle_degrees: float) -> tuple[numpy.ndarray, numpy.ndarray]:
     """Unit x and y axes of a card at this angle, in mat coordinates (y down)."""
     theta = numpy.deg2rad(angle_degrees)
 
@@ -415,12 +411,12 @@ def _same_axis(first: float, second: float) -> bool:
     return min(difference, 90.0 - difference) <= _SAME_ANGLE_DEGREES
 
 
-def _flat_size(geometry: MatGeometry, pixels_per_mm: float) -> Tuple[int, int]:
+def _flat_size(geometry: MatGeometry, pixels_per_mm: float) -> tuple[int, int]:
     return round(geometry.width_mm * pixels_per_mm), round(geometry.height_mm * pixels_per_mm)
 
 
 def _fill_rectangle(
-    image: numpy.ndarray, rectangle_mm: Tuple[float, float, float, float], scale: float, value: int
+    image: numpy.ndarray, rectangle_mm: tuple[float, float, float, float], scale: float, value: int
 ) -> None:
     x, y, width, height = rectangle_mm
     left, top = round(x * scale), round(y * scale)

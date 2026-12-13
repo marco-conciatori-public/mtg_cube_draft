@@ -22,7 +22,8 @@ cards or a hand can still be in the way.
 **Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 the same day.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
-split, project-root path helper, TOML config loader, ruff and vermin wired up.
+split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
+throughout, the robot included, since 1.1.
 The mat generator produces a print-ready A3 PDF, a preview PNG and the committed
 `configs/mat_geometry.toml`. The card database pipeline runs end to end:
 CubeCobra export downloaded, normalized into `data/cube/cube_cards.json` (540
@@ -92,16 +93,18 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** two calls for Marco from 1.1, then **task 1.2**. First,
-whether to speed the recogniser up before going on: a full pack takes 8 to 13 s
-on the Jetson, against the "few seconds" the pacing risk below budgets, and the
-levers are in [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).
-Second, whether `runtime/` keeps the py38 floor
-([DESIGN 11](DESIGN.md#11-tooling-and-python-versions)). Still open to his veto
-from 0.10: the mat's dark field (enrollment decides) and the glare sweep (1.5
-tries it).
+**Next action:** **task 1.2**, the submodule in the Jetson repo. Still open to
+Marco's veto from 0.10: the mat's dark field (enrollment decides) and the glare
+sweep (1.5 tries it).
 
-**Blocked on:** nothing.
+**Blocked on:** Marco's call on this repo's visibility. It is private, while the
+Jetson clones anonymously over HTTPS (it has no GitHub credentials) and the
+Jetson repo, which will carry it as a submodule, is public, as `robot_link` is.
+Either it goes public (nothing in it is private: no secrets, the only commit
+email is the one the public robot repos already carry, and the photos, card
+images and hash database are gitignored), or the Jetson gets a read-only deploy
+key, in which case nobody else cloning the public Jetson repo can fetch the
+submodule.
 
 ---
 
@@ -652,10 +655,10 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         A full pack of 15 in good light takes **8 to 13 s**, 12 cards 2.5 s,
         the glare photo 34 s: 3.9 times the PC on the same OpenCV. The RDK X3
         took 3.8 times as long as the Jetson.
-      - **That misses the pacing budget** for the first picks of a pack. The
-        cost and its levers are in
-        [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08); whether to
-        work on it now is Marco's call.
+      - **That misses the pacing budget** for the first picks of a pack, and
+        **Marco judged it fine**: humans take longer than that over a full
+        pack. The levers stay written down in
+        [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).
       - **The Jetson first recognised two cards fewer**, both on a gate photo,
         which would have failed the gate. The cause was OpenCV 5.1 against the
         PC's 4.13, not the ARM board (the PC on 5.1 did the same), and behind
@@ -665,9 +668,10 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         the same cards on every photo, and the gate still passes, 152 of 155.
       - **OpenCV pin: the PC moved to `opencv-python` 5.1**, the Jetson's
         build ([DESIGN 11](DESIGN.md#11-tooling-and-python-versions)).
-      - **py38 floor: Marco's call**, with the case both ways in
-        [DESIGN 11](DESIGN.md#11-tooling-and-python-versions). In force until
-        then.
+      - **py38 floor: dropped**, Marco's call the same day. Everything is
+        Python 3.12, `runtime/` included; ruff's py38 default, vermin and the
+        3.8-style annotations went
+        ([DESIGN 11](DESIGN.md#11-tooling-and-python-versions)).
       - **RDK X3:** Python 3.8.10, OpenCV 4.7.0, numpy 1.24.3
         ([DESIGN 13](DESIGN.md#13-open-questions)).
 
@@ -763,8 +767,9 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 - **Draft pacing.** Eight humans will not wait patiently. The per-pick ritual
   must be "drop pack on mat, press button" and nothing more. Budget a few
   seconds. **1.1 measured 8 to 13 s** for a full pack on the Jetson, a few
-  seconds only from about 12 cards down; the levers are in
-  [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).
+  seconds only from about 12 cards down. Marco judged that fine (2026-12-13),
+  since humans take longer over a full pack; the levers, if it ever is not,
+  are in [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).
 - **Pick quality.** Cube draftbots are mediocre by human standards and the table
   will notice. Acceptable, this is a demo, not a competitor.
 - **State desync.** One misrecognition corrupts the pool for the rest of the

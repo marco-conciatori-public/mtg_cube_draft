@@ -22,11 +22,9 @@ which costs nothing extra in warping.
 **Acceptance** needs two things: the best distance is small, and the nearest *different* card is
 clearly further away (the margin). The margin is what rejects a card that is not in the database,
 or one too damaged by glare to tell apart from its neighbours: everything is equally far then.
-
-Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
 
-from typing import List, Optional, Sequence, Tuple
+from collections.abc import Sequence
 
 import cv2
 import numpy
@@ -35,9 +33,9 @@ from mtg_cube_draft.runtime import card_image, perceptual_hash
 from mtg_cube_draft.runtime.card_finder import CardSeed, axes, rectangle_corners
 from mtg_cube_draft.runtime.hash_database import HashDatabase
 
-Point = Tuple[float, float]
-Size = Tuple[float, float]
-Pose = Tuple[numpy.ndarray, float]
+Point = tuple[float, float]
+Size = tuple[float, float]
+Pose = tuple[numpy.ndarray, float]
 
 # A standard Magic card.
 DEFAULT_CARD_SIZE_MM = (63.0, 88.0)
@@ -61,7 +59,7 @@ class SearchGrid:
         self.reach_degrees = float(reach_degrees)
         self.step_degrees = float(step_degrees)
 
-    def poses(self, centre_mm: Sequence[float], angle_degrees: float) -> List[Pose]:
+    def poses(self, centre_mm: Sequence[float], angle_degrees: float) -> list[Pose]:
         shifts = _symmetric_steps(reach=self.reach_mm, step=self.step_mm)
         turns = _symmetric_steps(reach=self.reach_degrees, step=self.step_degrees)
         centre = numpy.asarray(centre_mm, dtype=numpy.float64)
@@ -153,8 +151,8 @@ class CardMatcher:
         maximum_distance: int = DEFAULT_MAXIMUM_DISTANCE,
         minimum_margin: int = DEFAULT_MINIMUM_MARGIN,
         narrow_grid: SearchGrid = DEFAULT_NARROW_GRID,
-        wide_grid: Optional[SearchGrid] = DEFAULT_WIDE_GRID,
-        fine_steps: Sequence[Tuple[float, float]] = DEFAULT_FINE_STEPS,
+        wide_grid: SearchGrid | None = DEFAULT_WIDE_GRID,
+        fine_steps: Sequence[tuple[float, float]] = DEFAULT_FINE_STEPS,
     ) -> None:
         if len(database) == 0:
             raise ValueError('The hash database is empty, so there is nothing to match against.')
@@ -223,7 +221,7 @@ class CardMatcher:
 
     def _closest(
         self, view: PhotoView, poses: Sequence[Pose], orientations: Sequence[bool]
-    ) -> Tuple[Pose, bool, numpy.ndarray]:
+    ) -> tuple[Pose, bool, numpy.ndarray]:
         """The pose and orientation whose crop is nearest to any database image, and its hash."""
         crops = self.crops(view=view, poses=poses)
         stacks = [crops[:, ::-1, ::-1] if upside_down else crops for upside_down in orientations]
@@ -264,7 +262,7 @@ class CardMatcher:
         )
 
 
-def _symmetric_steps(reach: float, step: float) -> List[float]:
+def _symmetric_steps(reach: float, step: float) -> list[float]:
     count = int(numpy.floor(reach / step + 1e-6))
 
     return [index * step for index in range(-count, count + 1)]

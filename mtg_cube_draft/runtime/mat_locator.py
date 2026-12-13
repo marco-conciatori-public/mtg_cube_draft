@@ -14,11 +14,7 @@ which of the two is the card, so both are dropped (DESIGN.md section 2).
 **At least three markers are required by default.** Two adjacent markers fix the near edge of
 the mat well and extrapolate badly across the rest of it, and in the 0.7 session the two-marker
 photograph was also the one too dark to use.
-
-Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
-
-from typing import List, Optional
 
 import cv2
 import numpy
@@ -33,11 +29,11 @@ class MatLocation:
 
     def __init__(
         self,
-        homography: Optional[numpy.ndarray],
-        markers_found: List[int],
-        markers_missing: List[int],
-        markers_duplicated: List[int],
-        reprojection_error_mm: Optional[float],
+        homography: numpy.ndarray | None,
+        markers_found: list[int],
+        markers_missing: list[int],
+        markers_duplicated: list[int],
+        reprojection_error_mm: float | None,
         reason: str = '',
     ) -> None:
         # Maps image pixels to mat millimetres. None when the mat was not found.
@@ -90,8 +86,8 @@ class MatLocator:
 
     def locate(self, image: numpy.ndarray) -> MatLocation:
         corners, ids, _ = self._detector.detectMarkers(image)
-        sightings = {}  # type: Dict[int, List[numpy.ndarray]]
-        for marker_corners, marker_id in zip(corners, [] if ids is None else ids.flatten()):
+        sightings: dict[int, list[numpy.ndarray]] = {}
+        for marker_corners, marker_id in zip(corners, [] if ids is None else ids.flatten(), strict=True):
             sightings.setdefault(int(marker_id), []).append(marker_corners.reshape(4, 2))
 
         expected = self.geometry.marker_ids

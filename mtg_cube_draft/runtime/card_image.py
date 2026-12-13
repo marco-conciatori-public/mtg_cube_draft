@@ -18,8 +18,6 @@ instead: the 63 x 88 mm card at its refined pose, inset by the database's own
 are read from the database file, so the two sides cannot be configured apart, and a test checks
 that the two paths hash a card alike. Since 0.8 the window is the card itself rather than the
 sleeve, so the inset now takes the same share of card off both sides (DESIGN.md section 5).
-
-Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
 
 import cv2

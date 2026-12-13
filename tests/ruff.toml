@@ -1,11 +1,4 @@
-# Tests run on the development PC only, never on the robot, so like mtg_cube_draft/offline
-# they are not bound by the py38 floor the repo root config sets as the default. Everything
-# else is inherited.
-#
-# This is not only about syntax: under a py38 target ruff does not know tomllib is stdlib and
-# sorts it in with the third-party imports.
 extend = "../ruff.toml"
-target-version = "py312"
 
 # tests/ has no __init__.py, so without this ruff resolves first-party modules against this
 # folder, does not find mtg_cube_draft, and sorts it in with the third-party imports.

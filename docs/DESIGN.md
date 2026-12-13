@@ -234,7 +234,8 @@ took 559 s, 3.8 times the Jetson's 146 s from before the fix below.) The cost
 is the number of searches, about a quarter of a second each on the Jetson: a
 pack whose cards each get one, as in photos 008 and 009, is quick, and the slow
 ones are where merged blobs and glare made it 2 to 4 per card. That misses the "few seconds" PLAN's risk list
-budgets for a pick. The levers, cheapest first:
+budgets for a pick, and Marco judged it fine: humans take longer than that over
+a full pack. So the levers wait, cheapest first:
 
 - Batch the per-pose geometry. Each search computes the corners and the
   perspective transform of about 140 poses one at a time, in Python; on the
@@ -778,36 +779,23 @@ Jetson, and revisited two of them:
   photo ([2.5](#25-why-the-hash-finds-the-pose-08)), so the tests have to run on
   the major version the robot runs. Plain `opencv-python`, as on the Jetson: ArUco
   is in the main package since 4.7, and nothing here uses a contrib module.
-- **The py38 floor: Marco's call, still in force until he makes it.** The case
-  for raising it to 3.12 is that the RDK X3, the only board on 3.8, is no
-  fallback: 3.8 times slower than the Jetson, 27 to 50 s for a full pack. And
-  with the PC on OpenCV 5 and the RDK X3 on 4.7, the 3.8 syntax alone no longer
-  guarantees the code runs there. The case for keeping it is that it costs
-  little.
+- **The py38 floor went: everything is Python 3.12**, decided by Marco on
+  2026-12-13. The RDK X3, the only board on 3.8, is no fallback: 3.8 times
+  slower than the Jetson, 27 to 50 s for a full pack. And with the PC on OpenCV
+  5 and the RDK X3 on 4.7, the 3.8 syntax alone no longer guaranteed the code
+  ran there anyway. Gone with it: the py38 ruff target as the repo-wide default
+  and the two `ruff.toml` overrides lifting `offline/` and `tests/` back to
+  py312; `vermin` and `vermin.ini`, which were the real check, since ruff's
+  target guides its lint rules without rejecting newer syntax; the
+  `typing.Dict` / `typing.Optional` annotations and `# type:` comments that
+  vermin's strict mode forced; and the `tomli` fallback for interpreters
+  without `tomllib`.
 
-Consequences, all already reflected above:
+What stands:
 
 - Keep `requires-python = ">=3.12"` in `pyproject.toml`. It describes the dev
-  environment, and lowering it would force uv to resolve older wheels on the PC
-  for no benefit. The robot never installs this project.
-- Enforce runtime compatibility with **tooling instead of the dependency
-  resolver**, in two layers:
-  - Ruff `target-version = "py38"` as the repo-wide **default**, with
-    `mtg_cube_draft/offline/ruff.toml` lifting it back to `py312`. The
-    constraint is the default rather than the exception on purpose: a new shared
-    module is constrained automatically, and only explicitly PC-only code opts
-    out.
-  - **Vermin** (`vermin mtg_cube_draft`, configured by `vermin.ini`) as the real
-    check, because ruff's target-version guides its lint rules but does not
-    reject newer syntax.
-- **Write 3.8-native annotations** in `runtime/` and in the shared modules:
-  `typing.Dict` / `typing.Optional`, not `dict[...]` / `X | None`, and no
-  `from __future__ import annotations`. This is forced by how vermin behaves:
-  without `eval_annotations` it skips annotations entirely and misses real
-  violations, and with it enabled it does not honour the future import. Choosing
-  the strict setting plus old-style annotations is the only combination with no
-  false negatives, and a checker that can miss things is worse than slightly
-  more verbose typing.
+  environment, which is now also the robot's version. The robot never installs
+  this project: the Jetson repo's venv provides OpenCV and numpy.
 - **Treat OpenCV as assumed-present at runtime**: declared as a dependency for
   PC development, simply imported on the robot against the build the Jetson
   repo's venv has. Same pattern the existing robot code uses for the hobot
@@ -815,11 +803,8 @@ Consequences, all already reflected above:
   boards would stay on OpenCV 4.x for their whole life; the Jetson moved to 5.1,
   and the pin followed it (above).
 - Commit `uv.lock`, but understand it is for PC reproducibility only. The robot
-  never reads it, so modern pins cannot conflict with the boards' interpreters.
-
-The original worry here, that a Jetson stuck on Python 3.6 would force the
-recogniser onto the RDK X3, is gone: the Jetson is now the newer of the two
-interpreters. See [10.2](#102-which-board-runs-the-recognition).
+  never reads it; what has to match is the major versions, which is why the
+  OpenCV pin follows the Jetson.
 
 ## 12. Conventions inherited from the robot project
 
