@@ -427,15 +427,17 @@ adequate, prefer headlight off for the wide shot and reserve it for close-ups.
 To be settled empirically in phase 0.
 
 What the 0.7 session showed by eye, before 0.9 has scored anything: in a dim
-room the headlight helped rather than hurt. Without it a dim shot lost two of
-the four mat markers; with it the same cards came out bright and even, with
-all four markers and no visible hotspots. The headlight alone in an otherwise
-dark room gave soft frames, but no real draft is held in the dark. The glare
-that did damage came from a desk lamp low across the cards and facing the
-camera: it washed whole cards out and blanked a mat marker, while the same lamp
-to the side mostly did not. So where the room's light sits relative to the
-camera matters more than the headlight, and a marker can be lost to glare as
-well as a card.
+room the headlight helped rather than hurt. With only a desk lamp on, which
+also threw the robot's own shadow over one card, a shot without the headlight
+lost two of the four mat markers and left the shaded card especially dark. With
+it, the same scene came out bright and even, with all four markers and no
+visible hotspots. The headlight alone in an otherwise dark room gave soft
+frames, but no real draft is held in the dark. Glare came from the desk lamp
+low across the cards. Off to the side, it washed one card almost entirely out
+and dulled another, with or without the headlight. Facing the camera, it blew
+out whole cards and blanked a mat marker. So where the room's light sits
+relative to the camera matters more than the headlight. A marker can be lost to
+glare as well as a card, and the robot can shade the mat itself.
 
 ## 7. Signalling the pick
 

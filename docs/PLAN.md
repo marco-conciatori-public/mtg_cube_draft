@@ -19,8 +19,7 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1 through 0.6 done; 0.7 photographed
-(2026-12-13), its labels drafted and waiting for Marco's check.
+**Current phase:** 0, tasks 0.1 through 0.7 done (0.7 on 2026-12-13).
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
@@ -85,14 +84,12 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **Marco checks the drafted labels of 0.7**, the ten
-`layout_NN.cards.txt` in `data/photos/mat_photos_20261213_000028/`, beside the
-photos and `session_notes.md` there. Then **task 0.8**, which no longer waits
-for anything: the photographs exist, and the normalization and hashing it needs
-are in `runtime/` from 0.6, so what remains is the geometry, ArUco to homography
-to contours to quads to warp.
+**Next action:** **task 0.8**, which no longer waits for anything: the
+labelled photographs are in `data/photos/mat_photos_20261213_000028/`, and the
+normalization and hashing it needs are in `runtime/` from 0.6, so what remains
+is the geometry, ArUco to homography to contours to quads to warp.
 
-**Blocked on:** nothing for 0.8. Scoring in 0.9 needs the labels confirmed.
+**Blocked on:** nothing.
 
 ---
 
@@ -290,7 +287,7 @@ match is much worse than a rejection, since a rejection can ask a human.
       `Fatal Push` against `Mind Stone` at 46 bits. **None of this is the gate**,
       which is 98% top-1 on real photographs of sleeved cards: this only says the
       database can tell the cube apart before glare, angle and focus are added.
-- [ ] **0.7 [M] Capture ~20 photos** of real packs laid out on the mat, varying
+- [x] **0.7 [M] Capture ~20 photos** of real packs laid out on the mat, varying
       pack size (15 down to a few), lighting, and headlight on/off. Arm camera
       preferred since that is the deployment condition, but a phone is fine to
       unblock. Label them (list of card names per photo).
@@ -434,20 +431,25 @@ match is much worse than a rejection, since a rejection can ask a human.
         last two points would have pushed a marker to the frame's edge, for
         nothing the hash needs. With the arm locked and the mat taped down, the
         markers stayed within 4.3 px of the first photo throughout.
-      - **Two photos are darker than any real draft** (photo_002, photo_011),
-        and photo_013 has **extreme glare** from a lamp facing the camera, which
-        blanked one mat marker. All three are kept, and 0.9 should score them
-        apart from the gate.
-      - Harder cases than planned, all kept and noted in the label files: four
-        paper **proxies** in sleeves, an Italian printing, a gold-bordered
-        World Championship Tinker, an upside-down card, an overlap, cards off
-        the mat's edge. No green or white cards, which does not bias a hash of
+      - **Three photos are kept but scored apart from the gate in 0.9.**
+        photo_011 is darker than any real draft. In photo_002 a single desk lamp
+        threw **the robot's own shadow** onto the mat, and two mat markers were
+        lost; photo_004, the same scene with the headlight, came out clean.
+        photo_013 has **extreme glare** from a lamp facing the camera, which
+        blanked one mat marker.
+      - Harder cases than planned, all kept and noted in the label files: five
+        paper **proxies** in white sleeves, one card in a blue sleeve, three
+        white-bordered printings, an Italian printing, a gold-bordered World
+        Championship Tinker, an upside-down card, an overlap, cards off the
+        mat's edge. No green or white cards, which does not bias a hash of
         greyscale art; 1.7 covers every colour.
 
       `session_notes.md` in the session folder has the real conditions of every
       photo, which differ from the planned ones `session.json` records. The
-      labels were read off the photographs by Claude and every name checked
-      against the cube list; the box gets ticked once Marco has checked them.
+      labels were read off the photographs by Claude, every name checked
+      against the cube list, and Marco confirmed them all against the photos
+      (2026-12-13), correcting only the notes on proxies, sleeves, borders,
+      glare and shadow.
 - [ ] **0.8 Detector and matcher.** The full pipeline from
       [DESIGN.md section 2](DESIGN.md#2-recognition-approach): ArUco to
       homography to rectify to contours to quads to warp to inset crop to hash
