@@ -18,7 +18,8 @@ Loop, from the robot's point of view:
 2. A human presses a button to signal "look and choose".
 3. The robot recognises every card on the mat.
 4. The robot picks one, using its pool and the draft state as context.
-5. The robot announces the pick out loud (TTS) and highlights it on the touch panel.
+5. The robot shows its pick on the touch panel, and says it out loud once that
+   card's name has been recorded.
 6. Humans move the physical cards. The robot never touches a card.
 
 Non-goals: the robot does not shuffle, deal, pass, or build a deck. It only
@@ -623,24 +624,48 @@ glare as well as a card, and the robot can shade the mat itself.
 
 ## 7. Signalling the pick
 
-Priority order:
+Priority order, since 2026-12-13 (Marco):
 
-1. **Speak the card name (TTS).** Unambiguous, zero calibration, reuses the
-   existing audio bridge. Primary signal.
-2. **Highlight the chosen card on the GUI.** This is the debugging view from day
-   one anyway. The GUI in question is the **touch panel** on the Jetson, which
-   is always on and sits beside the camera, rather than the RDK X3's desktop
-   GUI, which its headless app only shows when toggled (decided 2026-12-08). The
-   panel is also where the "look and choose" trigger goes.
+1. **Show it on the touch panel.** The panel on the Jetson is always on in the
+   autonomous mode and sits beside the camera; the RDK X3's desktop GUI was
+   passed over, its headless app showing it only when toggled (2026-12-08).
+   It is also where the "look and choose" trigger goes. In the drafting
+   sub-mode the panel shows the drafting view in place of its HUD:
+   - **The mat seen from above** on the left, warped from the capture with the
+     recogniser's own mat homography, rather than the raw camera frame, at the
+     screen's full height: 1018x720 of the 5-inch panel's 1280x720, which puts
+     each card at about 150x210 px, square-on and laid out as on the table.
+   - **Outlines on it:** thin on every card it recognised, thick and in a colour
+     of its own on the pick, red on any card it could not read.
+   - **A strip on the right**, about 260 px, with the pick's name in large type,
+     wrapped, and later the pack and pick numbers.
+
+   The two halves answer different questions. The name says which card; the
+   picture says where it is, and whoever takes it out of the pack for the robot
+   finds it by position faster than by reading the titles of 15 cards. The
+   picture is also the check on the spot: a box on the wrong card shows at once.
+
+   **The debugging numbers are not on the panel.** Each card's name, distance
+   and margin were first meant to go on the overlay, but a card is about
+   13x18 mm on the glass, too small for them. They go in the draft log with
+   each capture instead (PLAN 3.5), read from the PC over SSH.
+2. **Say the card name out loud**, from a clip recorded ahead for each card and
+   played over the existing audio bridge. Live TTS does not fit the free tier's
+   quota ([13](#13-open-questions)), so Marco records the clips a few at a time.
+   A pick whose card has no clip yet is shown and not said, so the voice comes
+   in bit by bit instead of all at once when the last of 540 is done. Recorded
+   in the order of the pick ratings (PLAN 2.3), the first clips cover most of
+   the picks, since the robot mostly takes each pack's best-rated card.
 3. **Point with the arm.** Added last, as theatre. Needs hand-eye calibration
    plus enough accuracy to disambiguate cards ~7cm apart, which a hobby 6-DOF
-   arm will fight. If the point is a few cm off, the spoken name still resolves
-   it.
+   arm will fight. If the point is a few cm off, the panel still resolves it.
 
 **If a card cannot be matched confidently even after the close-up pass, say so**
-("I can't read the card on the left") rather than guessing. A robot that asks
-for help reads as competent; a robot that confidently drafts a card that is not
-there does not.
+rather than guessing: outlined in red on the panel, with a line saying it cannot
+be read, and out loud too once that one fixed clip is recorded. The red outline
+does better than the spoken "the card on the left" first planned, which is vague
+on a mat of 15. A robot that asks for help reads as competent; a robot that
+confidently drafts a card that is not there does not.
 
 ## 8. Pick engine
 
@@ -790,8 +815,9 @@ spell out:
   look the same way later.
 - **The result stays on the Jetson.** Everything that uses it runs there: the
   panel reads it from the Jetson app's status (`draft`, with the names of the
-  last look) and frames (the capture with the cards outlined), and the speech
-  is synthesised there and only streamed to the RDK X3's speaker as audio. So
+  last look) and frames (the drafting view of [7](#7-signalling-the-pick)), and
+  the speech clips are played from there, only streamed to the RDK X3's
+  speaker as audio. So
   the `pack_recognized` and `pick_made` messages first planned in
   [10](#10-repository-layout-and-integration) were not made: nothing on the RDK
   X3 would read them.
@@ -991,6 +1017,10 @@ What stands:
   the way the robot's fixed notices already are (540 cards at 20 a day is a
   month, unless one request can say many names and the clip is cut), a speech
   engine that runs on the Jetson itself, or a paid tier.
+
+  **Answered by Marco, 2026-12-13:** clips recorded ahead, a few at a time,
+  and the touch panel is the signal in the meantime and after: a pick is said
+  when its card's clip exists ([7](#7-signalling-the-pick)).
 
 ## 14. References
 

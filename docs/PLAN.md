@@ -96,9 +96,7 @@ physical; the rest of phases 0 and 2 to 5 stand.
 
 **Next action:** **task 1.4**, the drafting sub-mode itself, on both boards.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides)
-and the glare sweep (1.5 tries it). For 2.4, not before: which voice announces
-the picks, since Gemini TTS's free tier cannot say 45 a day
-([DESIGN 13](DESIGN.md#13-open-questions)).
+and the glare sweep (1.5 tries it).
 
 **Blocked on:** nothing.
 
@@ -758,8 +756,17 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       already open and settled from 1.4, so a pick pays for none of that. The
       arm poses can be tried out over SSH with the robot on its base, as long
       as Marco is at the robot.
-- [ ] 1.6 Overlay on the touch panel: captured frame with boxed cards,
-      predicted names, confidence, and unresolved cards clearly flagged.
+- [ ] 1.6 The drafting view on the touch panel
+      ([DESIGN 7](DESIGN.md#7-signalling-the-pick)): the mat seen from above,
+      warped with the recogniser's own homography to the screen's full height,
+      a thin outline on every card recognised and a red one on any it could not
+      read, and on the right a strip for the pick's name (2.5). Reworded
+      2026-12-13 with Marco: first planned as the raw frame with each card's
+      name and confidence on it, which are unreadable at 13x18 mm a card; they
+      go in the draft log instead (3.5). `robot_link/panel.py` still calls the
+      drafting frames "its capture with the recognised cards outlined": bring
+      it in line here, along with who draws the name strip, the Jetson in the
+      frame or the panel from the `draft` status.
 - [ ] 1.7 **Enrollment mode.** Scan the physical cube in batches of 30 to 40 and
       report only the unmatched cards. Hand-label those and append them to the
       database. See [DESIGN.md 3.1](DESIGN.md#31-enrollment-pass). This is the
@@ -775,12 +782,17 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 - [ ] 2.2 Static pick-order engine: `card_name -> rating` CSV, highest rating in
       pack, plus a small colour-commitment bonus from the pool.
 - [ ] 2.3 [M] Produce the pick-order ratings for the cube.
-- [ ] 2.4 Announce the pick by TTS over the existing audio bridge (port 65435).
-      First settle which voice: Gemini TTS's free tier cannot say a draft's 45
-      picks in a day ([DESIGN 13](DESIGN.md#13-open-questions)).
-- [ ] 2.5 Highlight the chosen card in the touch panel overlay.
-- [ ] 2.6 Refuse-to-guess path: speak "I can't read the card on the left"
-      instead of picking blind.
+- [ ] 2.4 Say the pick out loud over the existing audio bridge (port 65435),
+      from a clip recorded ahead for its card, and nothing when there is none
+      yet. **[M]** for recording the clips, a few at a time, in pick-rating
+      order (2.3): Gemini TTS's free tier cannot say a draft's picks live
+      ([DESIGN 13](DESIGN.md#13-open-questions), Marco 2026-12-13).
+- [ ] 2.5 Show the pick in the drafting view (1.6): a thick outline in its own
+      colour, and its name in large type in the strip on the right. The
+      primary signal ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
+- [ ] 2.6 Refuse-to-guess path: instead of picking blind, the unreadable card
+      outlined in red and a line on the panel saying so, spoken too once its
+      one fixed clip is recorded.
 
 ## Phase 3: draft state machine
 
@@ -792,6 +804,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 - [ ] 3.4 Correction path: a "that's wrong" input (a touch panel button)
       that re-runs recognition or lets a human fix the pool.
 - [ ] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.
+      With every capture and each card's name, distance and margin, for
+      debugging from the PC, since the panel does not show them (1.6).
 
 ## Phase 4: real draft bot
 
@@ -805,7 +819,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 
 - [ ] 5.1 Hand-eye calibration: camera to arm base transform. The ArUco mat
       already supplies real-world millimetre coordinates.
-- [ ] 5.2 Point at the chosen card, keeping TTS as the authoritative signal.
+- [ ] 5.2 Point at the chosen card, keeping the panel and the voice as the
+      authoritative signal.
 - [ ] 5.3 Accuracy check: cards sit ~7cm apart, so the point needs to be
       unambiguous at that spacing.
 
