@@ -32,8 +32,9 @@ into `data/cube/hash_database.npz`, 2083 pHashes of 540 cards, in 15 seconds. Th
 recogniser reads a photograph end to end (`runtime/card_recogniser.py`, run on
 saved photos by `offline/recognise_photos.py`): on the 0.7 session it names 166
 of the 191 cards and none wrongly. The harness (`offline/score_photos.py`)
-scores it against the labels: **150 of the 155 gate cards (96.8%), none
-wrong**, short of the 98% gate (overlaps, out of scope, not scored). 303 tests passing, including a round trip
+scores it against the labels: **152 of the 155 gate cards (98.1%), none
+wrong**, which passes the 98% gate by one card (overlaps, out of scope, not
+scored). 303 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -89,13 +90,10 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 0.10**. The 0.9 scoring says where to start: all
-five gate misses come from finding the cards under the lamp's glare in photos
-006 and 007, none from the hash or the thresholds (overlaps are out of scope,
-decided 2026-12-13). First the minimum blob area (800 mm² instead of 1200
-finds Dark Ritual in both photos, and passes the gate at 152 of 155, pending
-Marco's yes), then glare, then the downscaling run for resolution, then the
-remaining open questions.
+**Next action:** **task 0.10**, in progress: the open questions of
+[DESIGN 13](DESIGN.md#13-open-questions) that the 0.7 photographs can answer,
+each by a scoring run. The three gate misses left are glare, not the hash or
+the thresholds.
 
 **Blocked on:** nothing.
 
@@ -571,8 +569,12 @@ match is much worse than a rejection, since a rejection can ask a human.
       now takes a card out of the score without letting its recognition count
       as wrong, and Mana Leak in layout 2 carries one. **Gate photos: 150 of
       155 (96.8%), 0 wrong.** The minimum blob area became a setting
-      (`minimum_blob_area_mm2`, still 1200), since it is what drops Dark
-      Ritual's largest fragment at 1160 mm².
+      (`minimum_blob_area_mm2`), since it is what dropped Dark Ritual's
+      largest fragment at 1160 mm². Lowered to 800 with Marco's yes: Dark
+      Ritual is found in 006 and 007, those two photos take about 4 s longer,
+      and **the gate photos reach 152 of 155 (98.1%), 0 wrong: the gate
+      passes**, by one card. The three left are Animate Dead and Yawgmoth's
+      Will under the lamp's glare.
 - [ ] **0.10 Decision point.** Review accuracy. Settle the open questions in
       [DESIGN.md section 13](DESIGN.md#13-open-questions) that phase 0 can
       answer empirically: **how much resolution recognition really needs**,
