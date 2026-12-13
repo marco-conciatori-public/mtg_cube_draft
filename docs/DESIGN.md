@@ -57,7 +57,9 @@ the markers in dimmer light ([13](#13-open-questions)):
    not mistaken for a card. Whatever differs from it by more than 20 is face.
    Blobs become **seeds**, a centre and an angle good to a few millimetres:
    one per whole face; a ring of seeds at the edges and corners of a card for a
-   partial face (dark art, glare); one per card for faces merged together,
+   partial face (dark art, glare), which also puts a card flush with each end
+   of a blob wider than a card but with the area of only one (two neighbouring
+   faces thinned by glare, found in 1.1); one per card for faces merged together,
    split by k-means, with each part's angle read from the direction of the
    edges inside it.
 3. **Search around each seed for the exact pose** (`runtime/card_matcher.py`).
@@ -132,6 +134,16 @@ useless for the pHash pipeline, which has no neural network in it at all, but it
 is exactly the hardware this fallback would want: quantized int8 TFLite
 inference at speeds the RDK X3's CPU could not reach. Treat it as insurance that
 already exists rather than a reason to change the primary plan.
+
+**Since December 2026 the Coral is unused**: the robot's YOLO moved to the RDK
+X3's own accelerator, its BPU (yolov8s at 640x480 in about 210 ms a frame;
+`vision/bpu_detector.py` in the RDK X3 repo, models converted with Horizon's
+OpenExplorer toolchain). For this project the Coral is the better fit of the
+two, if a network is ever needed: it is USB, so it can move to the Jetson,
+where the camera and the recognition are, while the BPU would need the frames
+sent over to the RDK X3. Phase 0 passed without this plan, so neither is needed
+for recognising cards; speed is the only place one could come in
+([2.5](#25-why-the-hash-finds-the-pose-08), the cost).
 
 Order of preference if phase 0 disappoints: tune thresholds and lighting first,
 then the OCR close-up fallback ([2.2](#22-why-not-ocr-as-the-primary-recogniser)),
@@ -215,12 +227,32 @@ test on the whole cube.
 the nearest *other* card is only 10 to 15 bits away, so it cannot shortlist
 anything.
 
-**Cost.** On the PC, a median of 1.1 s per photo and 10.8 s at worst (photo_006,
-where glare made 91 searches). The cost is the number of searches, so a mat
-with glare is the slow case. The Jetson is about five times slower; 1.x
-measures it, and the levers are known: fewer seeds tried per blob, a smaller
-first grid, and the two orientations decided once per card rather than per
-search.
+**Cost, measured on the Jetson by 1.1.** A full pack of 15 cards in good light
+takes **8 to 13 s**, 12 cards 2.5 s, and the glare photo 34 s; the 20 photos of
+0.7 take 161 s in all, 3.9 times the PC's 42 s on the same OpenCV. (The RDK X3
+took 559 s, 3.8 times the Jetson's 146 s from before the fix below.) The cost
+is the number of searches, about a quarter of a second each on the Jetson: a
+pack whose cards each get one, as in photos 008 and 009, is quick, and the slow
+ones are where merged blobs and glare made it 2 to 4 per card. That misses the "few seconds" PLAN's risk list
+budgets for a pick. The levers, cheapest first:
+
+- Batch the per-pose geometry. Each search computes the corners and the
+  perspective transform of about 140 poses one at a time, in Python; on the
+  Jetson that is a fifth of the time.
+- Fewer searches per card: better splits of merged blobs, a smaller first grid,
+  the two orientations decided once per card rather than per search.
+- The Jetson's four cores: the searches of one pass are independent.
+- A learned detector for card outlines, so that every card gets one exact
+  seed. It needs a network, and is the only lever where an accelerator could
+  help ([2.4](#24-plan-b-if-phash-fails-the-phase-0-gate)); the others cost far
+  less.
+
+**OpenCV 4 and 5 recognise differently.** 1.1 found the PC on OpenCV 4.13 and
+the Jetson on 5.1 disagreeing on one gate photo: the same seeds, angles a
+degree apart, and two cards found by one and missed by the other. That one was
+fixed (the ring above), and since then the two give the same cards on every
+photo, but a pipeline this sensitive is tested on the version it runs on: the
+PC moved to OpenCV 5 ([11](#11-tooling-and-python-versions)).
 
 ## 3. Card variants and proxies
 
@@ -674,9 +706,10 @@ stricter `runtime/` rules, since both halves import them.
 
 ### 10.2 Which board runs the recognition
 
-**Expected to be the Jetson, still to be confirmed by benchmark in task 1.1.**
-This was left open at first, when the inputs pointed different ways. By December
-2026 every one of them points at the Jetson:
+**The Jetson, confirmed by 1.1.** The same code on the same 20 photographs took
+146 s on the Jetson and 559 s on the RDK X3, and the Jetson gives the same cards
+as the PC. This was left open at first, when the inputs pointed different ways.
+By December 2026 every one of them points at the Jetson:
 
 | Factor | Favours |
 |---|---|
@@ -684,7 +717,7 @@ This was left open at first, when the inputs pointed different ways. By December
 | Faster CPU | Jetson |
 | Python version: the Jetson runs 3.12 since its reinstall, the RDK X3 is on 3.8 ([11](#11-tooling-and-python-versions)) | Jetson |
 | The touch panel, where the overlay and the trigger go ([7](#7-signalling-the-pick)), is attached there | Jetson |
-| Coral USB Accelerator is plugged in there | RDK X3, but only if [2.4](#24-plan-b-if-phash-fails-the-phase-0-gate) is ever needed |
+| Coral USB Accelerator is plugged in there, unused since the BPU took over YOLO | Neither: it is USB, and could move ([2.4](#24-plan-b-if-phash-fails-the-phase-0-gate)) |
 
 The original case for the RDK X3 rested on the arm camera's frames being
 "already relayed" there on port 65433. That no longer holds: the relay only runs
@@ -693,9 +726,10 @@ start, and it carries the Jetson app's 640x480 JPEGs, a quarter of the width
 recognition is planned around. Running on the RDK X3 would mean building a new
 full-resolution transport, for no gain.
 
-`runtime/` stays board-agnostic anyway, so the decision is still a one-line
-import change if 1.1 turns up a surprise. For the primary pHash pipeline none of
-this is load-bearing: the work is a few milliseconds of DCT per card.
+`runtime/` stays board-agnostic anyway. The guess that none of this was
+load-bearing, the work being "a few milliseconds of DCT per card", was wrong:
+finding each card's pose costs dozens of hashes per card, and the CPU is what
+sets the time of a pick ([2.5](#25-why-the-hash-finds-the-pose-08)).
 
 ### 10.3 Drafting is an exclusive sub-mode of the autonomous mode
 
@@ -734,12 +768,22 @@ repo runs from a uv venv on **CPython 3.12** with **`opencv-python` 5.1** from
 pip (`docs/jetson_setup.md` in `voice_robot_interaction`); the system 3.6 and its
 broken vendor OpenCV are no longer used for anything. The RDK X3 is unchanged.
 
-The rules below stand until task 1.1 confirms which board runs `runtime/`
-([10.2](#102-which-board-runs-the-recognition)), because keeping them costs
-little and dropping them early would be hard to undo. If 1.1 confirms the
-Jetson, two of them are revisited there: the **py38 floor** could rise to the
-Jetson's 3.12, and the **OpenCV `<5` pin** should follow the Jetson's major
-version instead of the RDK X3's.
+The rules below stood until task 1.1 confirmed which board runs `runtime/`
+([10.2](#102-which-board-runs-the-recognition)), because keeping them cost
+little and dropping them early would have been hard to undo. 1.1 confirmed the
+Jetson, and revisited two of them:
+
+- **The OpenCV pin follows the Jetson: `opencv-python>=5.1,<6`** on the PC,
+  since 2026-12-13. OpenCV 4.13 and 5.1 recognised differently from the same
+  photo ([2.5](#25-why-the-hash-finds-the-pose-08)), so the tests have to run on
+  the major version the robot runs. Plain `opencv-python`, as on the Jetson: ArUco
+  is in the main package since 4.7, and nothing here uses a contrib module.
+- **The py38 floor: Marco's call, still in force until he makes it.** The case
+  for raising it to 3.12 is that the RDK X3, the only board on 3.8, is no
+  fallback: 3.8 times slower than the Jetson, 27 to 50 s for a full pack. And
+  with the PC on OpenCV 5 and the RDK X3 on 4.7, the 3.8 syntax alone no longer
+  guarantees the code runs there. The case for keeping it is that it costs
+  little.
 
 Consequences, all already reflected above:
 
@@ -765,12 +809,11 @@ Consequences, all already reflected above:
   false negatives, and a checker that can miss things is worse than slightly
   more verbose typing.
 - **Treat OpenCV as assumed-present at runtime**: declared as a dependency for
-  PC development, simply imported on the robot against the system build. Same
-  pattern the existing robot code uses for the hobot libraries. Pinned `<5` on
-  the PC, on the assumption that the boards would stay on OpenCV 4.x for their
-  whole life and that developing against 5 would mean writing code the target
-  cannot run. The Jetson has since moved to 5.1, so this pin is one of the two
-  rules 1.1 revisits.
+  PC development, simply imported on the robot against the build the Jetson
+  repo's venv has. Same pattern the existing robot code uses for the hobot
+  libraries. It was pinned `<5` on the PC at first, on the assumption that the
+  boards would stay on OpenCV 4.x for their whole life; the Jetson moved to 5.1,
+  and the pin followed it (above).
 - Commit `uv.lock`, but understand it is for PC reproducibility only. The robot
   never reads it, so modern pins cannot conflict with the boards' interpreters.
 
@@ -906,6 +949,11 @@ interpreters. See [10.2](#102-which-board-runs-the-recognition).
   the PC. 0.8 uses that API. It still has to be confirmed on the robot itself,
   which the aim tool does before the 0.7 session. The RDK X3's version only
   matters if 1.1 overturns [10.2](#102-which-board-runs-the-recognition).
+
+  **Answered for the RDK X3 by 1.1:** system Python 3.8.10 with OpenCV 4.7.0
+  (with `ArucoDetector`), numpy 1.24.3 and tomli 2.0.1. The recogniser runs
+  there unchanged, 3.8 times slower than on the Jetson, and 1.1 did not
+  overturn 10.2.
 
 ## 14. References
 

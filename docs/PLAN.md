@@ -19,7 +19,7 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 0 done (0.7 to 0.10 on 2026-12-13); phase 1 next.
+**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 the same day.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
@@ -34,8 +34,9 @@ saved photos by `offline/recognise_photos.py`): on the 0.7 session it names 166
 of the 191 cards and none wrongly. The harness (`offline/score_photos.py`)
 scores it against the labels: **152 of the 155 gate cards (98.1%), none
 wrong**, which passes the 98% gate by one card (overlaps, out of scope, not
-scored), on the photos shrunk to half as 0.10 settled. 305 tests passing,
-including a round trip
+scored), on the photos shrunk to half as 0.10 settled. **On the Jetson** (1.1)
+it gives the same cards as on the PC, in 8 to 13 s for a full pack of 15.
+306 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -91,11 +92,14 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 1.1**, timing the recogniser on the Jetson on the 0.7
-photographs copied there. Over SSH, so no cards and no Marco needed. Two of
-0.10's answers are recommendations to keep things as they are, open to Marco's
-veto: the mat's dark field (enrollment decides) and the glare sweep (1.5 tries
-it).
+**Next action:** two calls for Marco from 1.1, then **task 1.2**. First,
+whether to speed the recogniser up before going on: a full pack takes 8 to 13 s
+on the Jetson, against the "few seconds" the pacing risk below budgets, and the
+levers are in [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).
+Second, whether `runtime/` keeps the py38 floor
+([DESIGN 11](DESIGN.md#11-tooling-and-python-versions)). Still open to his veto
+from 0.10: the mat's dark field (enrollment decides) and the glare sweep (1.5
+tries it).
 
 **Blocked on:** nothing.
 
@@ -630,7 +634,7 @@ reasoning is in [DESIGN 7](DESIGN.md#7-signalling-the-pick),
 [10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)
 and [11](DESIGN.md#11-tooling-and-python-versions).
 
-- [ ] 1.1 **Confirm the Jetson runs the CV**, as
+- [x] 1.1 **Confirm the Jetson runs the CV**, as
       [DESIGN 10.2](DESIGN.md#102-which-board-runs-the-recognition) now
       expects, by timing the full pipeline on it at 2592x1944, on the 0.7
       photographs copied back to it, so no cards are needed. While at it,
@@ -639,6 +643,37 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       two rules [DESIGN 11](DESIGN.md#11-tooling-and-python-versions) left for
       this point: whether `runtime/` keeps the py38 floor, and which OpenCV
       major version the PC pins.
+
+      **Done 2026-12-13.** The runtime, its configs, the hash database and the
+      20 photographs were copied to a bench folder on each board
+      (`~/mtg_cube_draft_bench` on the Jetson, run by the Jetson repo's venv;
+      nothing installed) and timed photo by photo.
+      - **The Jetson it is** ([DESIGN 10.2](DESIGN.md#102-which-board-runs-the-recognition)).
+        A full pack of 15 in good light takes **8 to 13 s**, 12 cards 2.5 s,
+        the glare photo 34 s: 3.9 times the PC on the same OpenCV. The RDK X3
+        took 3.8 times as long as the Jetson.
+      - **That misses the pacing budget** for the first picks of a pack. The
+        cost and its levers are in
+        [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08); whether to
+        work on it now is Marco's call.
+      - **The Jetson first recognised two cards fewer**, both on a gate photo,
+        which would have failed the gate. The cause was OpenCV 5.1 against the
+        PC's 4.13, not the ARM board (the PC on 5.1 did the same), and behind
+        it a gap in the card finder: a blob two cards wide but with the area
+        of one got its seed between the two. Fixed in
+        `runtime/card_finder.py`, with a test; since then PC and Jetson give
+        the same cards on every photo, and the gate still passes, 152 of 155.
+      - **OpenCV pin: the PC moved to `opencv-python` 5.1**, the Jetson's
+        build ([DESIGN 11](DESIGN.md#11-tooling-and-python-versions)).
+      - **py38 floor: Marco's call**, with the case both ways in
+        [DESIGN 11](DESIGN.md#11-tooling-and-python-versions). In force until
+        then.
+      - **RDK X3:** Python 3.8.10, OpenCV 4.7.0, numpy 1.24.3
+        ([DESIGN 13](DESIGN.md#13-open-questions)).
+
+      Beyond the wording: the photographs were shrunk to half inside the
+      recogniser, as 0.10 settled, and the RDK X3 was timed as well as the
+      Jetson, so that the choice between them rests on a measurement.
 - [ ] 1.2 Wire `runtime/` into the Jetson repo as a git submodule. Its uv venv
       already has numpy and OpenCV. Deploying is a `git pull` on the Jetson
       plus running the tests there with its own interpreter, both over SSH.
@@ -727,7 +762,9 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
   Mitigated by the enrollment pass, which finds them explicitly.
 - **Draft pacing.** Eight humans will not wait patiently. The per-pick ritual
   must be "drop pack on mat, press button" and nothing more. Budget a few
-  seconds, which the common single-pose path meets easily.
+  seconds. **1.1 measured 8 to 13 s** for a full pack on the Jetson, a few
+  seconds only from about 12 cards down; the levers are in
+  [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).
 - **Pick quality.** Cube draftbots are mediocre by human standards and the table
   will notice. Acceptable, this is a demo, not a competitor.
 - **State desync.** One misrecognition corrupts the pool for the rest of the

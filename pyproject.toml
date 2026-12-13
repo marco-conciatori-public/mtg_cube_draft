@@ -6,17 +6,16 @@ readme = "README.md"
 requires-python = ">=3.12"
 
 # These are the RUNTIME dependencies, the ones that must exist on the robot.
-# Keep this list short and boring: the target boards are ARM with old, pinned,
-# system-level Python (RDK X3 on 3.8, Jetson Nano on 3.6). Anything only needed
-# to build the card database or run the test harness belongs in the "offline"
-# extra below instead, because that code never leaves the development PC.
+# Keep this list short and boring: they run on the Jetson Nano's ARM cores, from
+# the Jetson repo's own uv venv (Python 3.12), which this project never installs
+# into. Anything only needed to build the card database or run the test harness
+# belongs in the "offline" extra below instead, because that code never leaves
+# the development PC.
 dependencies = [
-    # cv2.aruco lives in opencv_contrib, not in the base opencv-python wheel.
-    # Capped below 5: the robot boards will be on OpenCV 4.x for their whole life
-    # (Ubuntu 20.04 and JetPack both ship 4.x, and neither will ever see a 5.x
-    # build), so developing against 5 would mean writing code the target cannot
-    # run. 4.10 is new enough for the cv2.aruco.ArucoDetector API added in 4.7.
-    "opencv-contrib-python>=4.10,<5",
+    # The Jetson's major version, so the tests run on what the robot runs: task
+    # 1.1 found OpenCV 4.13 and 5.1 recognising differently from the same photo.
+    # ArUco is in the main package since 4.7, so no contrib build is needed.
+    "opencv-python>=5.1,<6",
     "numpy>=1.26",
     # tomllib is stdlib from 3.11. The marker never fires on the development PC,
     # it is here to document what the older robot interpreters need.
