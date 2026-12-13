@@ -1,0 +1,25 @@
+# The focus sweep the robot runs on entering the drafting sub-mode (mtg_cube_draft/runtime/focus_sweep.py,
+# DESIGN.md section 4). Everything here belongs to the camera, an InnoMaker U20-16MP-AF, and to the
+# lens's habits, not to where the robot is parked: the sweep finds the focus itself each time.
+
+# The camera's manual focus range (V4L2 focus_absolute).
+focus_minimum = 0
+focus_maximum = 800
+
+# The coarse pass covers the whole range at this step. 50 lands on the plateau the 0.7 session
+# found, 220 to 290 wide 70, at least once wherever it sits; 100 could straddle it.
+coarse_step = 50
+# Then this far either side of the coarse pass's sharpest value, at this step, to find the
+# plateau's edges.
+fine_reach = 50
+fine_step = 10
+
+# The plateau is every value within this fraction of the sharpest, next to it; the middle of it is
+# kept. The 0.7 sweep read about 330 on the plateau and 70 to 145 off it.
+plateau_fraction = 0.85
+
+# A step waits for the lens: it reads frames until two in a row are within this fraction of each
+# other, and at least this many, or until the time is up. 0.8 s a step was too short in 0.7.
+settle_tolerance = 0.03
+settle_minimum_frames = 3
+settle_maximum_seconds = 3.0

@@ -74,6 +74,26 @@ class Recognition:
     def names(self) -> list[str]:
         return [card.name for card in self.cards]
 
+    @property
+    def unread(self) -> list[CardMatch]:
+        """
+        One best guess for each card the recogniser saw but could not name.
+
+        The rejections no accepted card explains, the closest kept where several fell on the same
+        card: a blob is tried seed by seed, so one unreadable card can leave several. These are
+        what the robot asks about rather than guess at (DESIGN.md section 7), and where the touch
+        panel draws its red outlines.
+        """
+        spots: list[CardMatch] = []
+        for match in sorted(self.rejected, key=lambda candidate: candidate.distance):
+            if any(_overlap(match, card) > _SAME_CARD_OVERLAP for card in self.cards):
+                continue
+            if any(_overlap(match, spot) > _SAME_CARD_OVERLAP for spot in spots):
+                continue
+            spots.append(match)
+
+        return spots
+
 
 class CardRecogniser:
     def __init__(

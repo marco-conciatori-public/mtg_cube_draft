@@ -2,8 +2,10 @@ import cv2
 import numpy
 import pytest
 
-from mtg_cube_draft.runtime.card_recogniser import CardRecogniser
+from mtg_cube_draft.runtime.card_matcher import CardMatch
+from mtg_cube_draft.runtime.card_recogniser import CardRecogniser, Recognition
 from mtg_cube_draft.runtime.mat_geometry import MatGeometry
+from mtg_cube_draft.runtime.mat_locator import MatLocation
 
 # The cards in the test database. Anything else laid on the mat is a card the robot has never seen.
 _KNOWN_SEEDS = range(12)
@@ -141,6 +143,7 @@ def test_a_card_outside_the_database_is_rejected_not_guessed(mat_scene, bordered
     # resolution and at half alike.
     offset_x, offset_y = numpy.abs(numpy.subtract(stranger.centre_mm, (280.0, 150.0)))
     assert offset_x < 63.0 / 2 and offset_y < 88.0 / 2
+    assert recognition.unread == [stranger]
 
 
 def test_an_empty_mat_has_no_cards(mat_scene, recogniser):
@@ -193,3 +196,46 @@ def test_one_card_found_twice_is_reported_once(database, bordered_card_picture, 
 
     assert recognition.names == ['Card 8']
     assert [card.name for card in recognition.rejected] == ['Card 8']
+    # which of the two is the real one the robot cannot know, so the other is one it could not read
+    assert recognition.unread == recognition.rejected
+
+
+def _match(name: str, distance: int, centre_mm: tuple[float, float]) -> CardMatch:
+    return CardMatch(
+        row=0,
+        name=name,
+        oracle_id=name,
+        distance=distance,
+        runner_up_name='Other',
+        runner_up_distance=distance + 5,
+        centre_mm=centre_mm,
+        angle_degrees=0.0,
+        card_size_mm=(63.0, 88.0),
+    )
+
+
+def test_each_unread_card_is_reported_once_and_a_read_one_never():
+    """A blob is tried seed by seed, so one unreadable card can leave several rejections, and a
+    card that was read in the end can leave some from before."""
+    accepted = _match('Read', distance=40, centre_mm=(100.0, 100.0))
+    location = MatLocation(
+        homography=numpy.eye(3),
+        markers_found=[0],
+        markers_missing=[],
+        markers_duplicated=[],
+        reprojection_error_mm=0.0,
+    )
+    recognition = Recognition(
+        location=location,
+        cards=[accepted],
+        rejected=[
+            _match('Early guess', distance=75, centre_mm=(104.0, 98.0)),  # the read card, before it was read
+            _match('Second seed', distance=80, centre_mm=(252.0, 101.0)),
+            _match('First seed', distance=72, centre_mm=(250.0, 100.0)),
+            _match('Alone', distance=90, centre_mm=(380.0, 230.0)),
+        ],
+        seconds=1.0,
+        searches=4,
+    )
+
+    assert [spot.name for spot in recognition.unread] == ['First seed', 'Alone']
