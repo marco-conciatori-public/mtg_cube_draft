@@ -149,7 +149,14 @@ class FaceMap:
     def _partial_face_seeds(
         self, contour: numpy.ndarray, centre: Point, angle: float, size: Size
     ) -> List[CardSeed]:
-        """The blob at each edge and corner of a card, the card either way round."""
+        """
+        A card flush with each edge and corner of the blob, the card either way round.
+
+        A blob smaller than a card is a piece of a face, and the card reaches past it. A blob
+        larger than a card but with the area of only one is two pieces of neighbouring faces,
+        both thinned by glare (the two proxies of photo_006), and a card flush with each end
+        lands on one of them; its centre, where the plain seed goes, lies between the two.
+        """
         seeds = []
         edge_angle = self._edge_angle(self._fill(contour))
         if not _same_axis(edge_angle, angle):
@@ -164,8 +171,8 @@ class FaceMap:
             (angle, (face_width, face_height)),
             (angle + 90.0, (face_height, face_width)),
         ):
-            spare_x = max(0.0, along_x - width) / 2.0
-            spare_y = max(0.0, along_y - height) / 2.0
+            spare_x = abs(along_x - width) / 2.0
+            spare_y = abs(along_y - height) / 2.0
             for step_x in (-1, 0, 1):
                 for step_y in (-1, 0, 1):
                     if step_x == 0 and step_y == 0 and card_angle == angle:

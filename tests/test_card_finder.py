@@ -90,6 +90,25 @@ def test_a_half_dark_face_gets_a_seed_near_the_card_centre(mat_scene, bordered_c
     assert nearest_seed(seeds, (210.0, 150.0), -4.0) < 3.0
 
 
+def test_two_thinned_faces_with_the_area_of_one_still_get_a_seed_each(
+    mat_scene, bordered_card_picture, geometry
+):
+    """As the two proxies under the lamp in photo_006: one blob, two cards wide, one card's area."""
+    for seed, centre in ((5, (140.0, 150.0)), (6, (210.0, 150.0))):
+        picture = bordered_card_picture(seed=seed)
+        picture[picture.shape[0] * 2 // 5 :] = _FIELD_COLOUR
+        mat_scene.place(picture, centre_mm=centre, angle_degrees=0.0)
+    mat_scene.fill((165.0, 112.0, 20.0, 10.0), colour=(225, 225, 225))
+    face_map = face_map_of(mat_scene, geometry)
+
+    (blob,) = face_map.blobs()
+    seeds = face_map.seeds(blob)
+
+    # Between the two, where the blob's centre is, neither card would be found.
+    assert nearest_seed(seeds, (140.0, 150.0), 0.0) < 4.0
+    assert nearest_seed(seeds, (210.0, 150.0), 0.0) < 4.0
+
+
 def test_merged_faces_are_split_into_one_seed_per_card(mat_scene, bordered_card_picture, geometry):
     """Glare across the gap between two cards joins their faces; each card still needs its own seed."""
     for seed, centre in ((3, (140.0, 150.0)), (4, (206.0, 150.0))):
