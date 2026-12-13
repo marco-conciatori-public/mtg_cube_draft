@@ -695,8 +695,9 @@ are in `protocol.py` and the touch panel's in `panel.py`.
   database construction, mat generation, test harness, accuracy reports. Free to
   use modern Python and whatever dependencies it likes.
 - **`runtime/`** runs on the robot: detect, warp, hash, match, draft state,
-  pick. Stays lean, conservative syntax, minimal dependencies. Only this half
-  becomes a submodule dependency of the robot repos.
+  pick. Stays lean, minimal dependencies. Only this half runs on the robot,
+  though the whole repo is the submodule (git cannot take a folder of one): the
+  Jetson repo carries it at `mtg_cube_draft/` since 1.2.
 
 The PC-only half is named `offline/` rather than `build/` because `build/`
 collides with the conventional Python build output directory, which is

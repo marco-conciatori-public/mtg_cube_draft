@@ -19,7 +19,7 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 the same day.
+**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 and 1.2 the same day.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -36,7 +36,8 @@ of the 191 cards and none wrongly. The harness (`offline/score_photos.py`)
 scores it against the labels: **152 of the 155 gate cards (98.1%), none
 wrong**, which passes the 98% gate by one card (overlaps, out of scope, not
 scored), on the photos shrunk to half as 0.10 settled. **On the Jetson** (1.1)
-it gives the same cards as on the PC, in 8 to 13 s for a full pack of 15.
+it gives the same cards as on the PC, in 8 to 13 s for a full pack of 15, and
+since 1.2 it is deployed there as a submodule of the Jetson repo.
 306 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
@@ -93,18 +94,11 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 1.2**, the submodule in the Jetson repo. Still open to
-Marco's veto from 0.10: the mat's dark field (enrollment decides) and the glare
-sweep (1.5 tries it).
+**Next action:** **task 1.3**, the drafting messages in `robot_link`. Still open
+to Marco's veto from 0.10: the mat's dark field (enrollment decides) and the
+glare sweep (1.5 tries it).
 
-**Blocked on:** Marco's call on this repo's visibility. It is private, while the
-Jetson clones anonymously over HTTPS (it has no GitHub credentials) and the
-Jetson repo, which will carry it as a submodule, is public, as `robot_link` is.
-Either it goes public (nothing in it is private: no secrets, the only commit
-email is the one the public robot repos already carry, and the photos, card
-images and hash database are gitignored), or the Jetson gets a read-only deploy
-key, in which case nobody else cloning the public Jetson repo can fetch the
-submodule.
+**Blocked on:** nothing.
 
 ---
 
@@ -678,9 +672,33 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       Beyond the wording: the photographs were shrunk to half inside the
       recogniser, as 0.10 settled, and the RDK X3 was timed as well as the
       Jetson, so that the choice between them rests on a measurement.
-- [ ] 1.2 Wire `runtime/` into the Jetson repo as a git submodule. Its uv venv
+- [x] 1.2 Wire `runtime/` into the Jetson repo as a git submodule. Its uv venv
       already has numpy and OpenCV. Deploying is a `git pull` on the Jetson
       plus running the tests there with its own interpreter, both over SSH.
+
+      **Done 2026-12-13.** `mtg_cube_draft/` in the Jetson repo, next to
+      `robot_link/`, on its `claude` branch. On the Jetson: `git pull`, then
+      `git submodule update --init --recursive`; the suite, run from inside the
+      submodule with the Jetson repo's venv, gives 293 passed and 3 skipped
+      (`pypdf` is not there, nor is the downloaded cube data two tests check).
+      Imported the way the drafting mode will, with the submodule folder on
+      `sys.path`, it finds its own root rather than the Jetson repo's and
+      recognises a photo in the same time as the 1.1 benchmark.
+
+      Beyond the wording:
+      - **This repo went public** (Marco, the same day): the Jetson clones
+        anonymously, and the Jetson repo carrying it is public, as
+        `robot_link` is. Nothing in it was private.
+      - **The whole repo is the submodule**, since git cannot take a folder of
+        one; only `runtime/` runs on the robot.
+      - **The Jetson repo got a `pytest.ini`**, its first pytest setting: a
+        run from its root would otherwise collect this repo's tests too, which
+        cannot import from there (the package is one folder down) and stopped
+        that run at collection.
+      - **The hash database is copied, not pulled**, being gitignored: by
+        `scp` into the submodule's `data/cube/`, again after every rebuild
+        (`docs/jetson_setup.md` in the Jetson repo).
+      - The test that needs `pypdf` skips itself where it is missing.
 - [ ] 1.3 New message types in `robot_link` (entering and leaving the drafting
       sub-mode, `pack_recognized`, and so on), placed the way the package is
       laid out by then: command channel messages in `protocol.py`, anything
