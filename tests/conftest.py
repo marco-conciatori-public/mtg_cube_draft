@@ -211,6 +211,32 @@ def mat_scene(rendered_mat):
 
 
 @pytest.fixture
+def write_session():
+    """Writes a capture session folder as the Jetson's tool leaves it, label files filled in."""
+
+    def write(folder, photos, labels_by_file):
+        folder.mkdir(parents=True, exist_ok=True)
+        for file_name, text in labels_by_file.items():
+            (folder / file_name).write_text(text, encoding='utf-8')
+        session = {'format_version': 1, 'runs': [{'photos': photos}]}
+        (folder / 'session.json').write_text(json.dumps(session), encoding='utf-8')
+
+        return folder
+
+    return write
+
+
+@pytest.fixture
+def photo_entry():
+    """Builds one photo's session.json entry, trimmed to what the harness reads."""
+
+    def build(file_name, layout, cards_file):
+        return {'file_name': file_name, 'layout': layout, 'cards_file': cards_file, 'headlight_on': False}
+
+    return build
+
+
+@pytest.fixture
 def written_card_picture(card_picture, tmp_path):
     """The same, saved to disk as a JPEG, which is what the fetch leaves behind."""
 

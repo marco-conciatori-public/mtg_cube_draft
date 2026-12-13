@@ -37,7 +37,9 @@ def recognise(parameters: dict[str, Any]) -> dict[str, Recognition]:
     verbose = parameters.get('verbose', 0)
     database = HashDatabase.load(_resolve(parameters['database_input']))
     geometry = MatGeometry.load(_resolve(parameters['geometry_input']))
-    recogniser = CardRecogniser.from_parameters(parameters=parameters, geometry=geometry, database=database)
+    recogniser = CardRecogniser.from_config(
+        geometry=geometry, database=database, path=_resolve(parameters['recogniser_config'])
+    )
 
     results = {}
     for path in photo_paths(folder=_resolve(parameters['photo_folder']), names=parameters['photo_names']):

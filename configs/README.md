@@ -14,6 +14,14 @@ Rules:
 - A `verbose` integer key is conventional; at 3 or above the loader prints the resolved
   config path and every parameter.
 
+## Shared configs
+
+`card_recogniser.toml` is not named after a script either. It holds the recogniser's
+parameters (thresholds, search grids, colour threshold), read by every script that runs the
+recogniser and later by the robot, so that what the PC scores is what the robot runs. Each of
+those scripts names it in its own config as `recogniser_config`. Tuning recognition (task
+0.10) means editing this file and rerunning `score_photos.py`.
+
 ## Generated artifacts
 
 `mat_geometry.toml` is not a script config and is **not edited by hand**. It is written by

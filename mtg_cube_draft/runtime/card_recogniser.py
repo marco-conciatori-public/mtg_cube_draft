@@ -22,16 +22,21 @@ Python 3.8 syntax: this runs on the robot. See CLAUDE.md.
 """
 
 import time
-from typing import Any, Dict, List, Optional, Set, Tuple
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 import cv2
 import numpy
 
+from mtg_cube_draft import config, paths
 from mtg_cube_draft.runtime.card_finder import CardFinder, CardSeed, rectangle_corners
 from mtg_cube_draft.runtime.card_matcher import CardMatch, CardMatcher, PhotoView, SearchGrid
 from mtg_cube_draft.runtime.hash_database import HashDatabase
 from mtg_cube_draft.runtime.mat_geometry import MatGeometry
 from mtg_cube_draft.runtime.mat_locator import MatLocation, MatLocator
+
+# The recognition parameters, shared by every caller so that the PC scores what the robot runs.
+_PARAMETERS_FILE = 'card_recogniser.toml'
 
 # An accepted card is erased from the face mask as a sleeve plus this much all round, so that
 # its own edges, glare on its sleeve or a sliver of dark border cannot come back as a blob.
@@ -50,6 +55,8 @@ class Recognition:
         rejected: List[CardMatch],
         seconds: float,
         searches: int,
+        face_mask: Optional[numpy.ndarray] = None,
+        face_mask_pixels_per_mm: float = 0.0,
     ) -> None:
         self.location = location
         # Accepted, in no particular order.
@@ -59,6 +66,11 @@ class Recognition:
         self.seconds = seconds
         # Pose searches run, narrow and wide counted separately: the cost driver on the robot.
         self.searches = searches
+        # What the card finder marked as card face, before any card was erased from it, on the
+        # flat view of the mat at face_mask_pixels_per_mm. For diagnosis: a card with no
+        # result at all was never marked, which is a different problem from one rejected.
+        self.face_mask = face_mask
+        self.face_mask_pixels_per_mm = face_mask_pixels_per_mm
 
     @property
     def names(self) -> List[str]:
@@ -72,10 +84,24 @@ class CardRecogniser:
         self.matcher = matcher
 
     @classmethod
+    def from_config(
+        cls,
+        geometry: MatGeometry,
+        database: HashDatabase,
+        path: Optional[Union[str, Path]] = None,
+        **overrides: Any,
+    ) -> 'CardRecogniser':
+        """Build from ``configs/card_recogniser.toml``, or another file, with any values overridden."""
+        parameters = load_parameters(path)
+        parameters.update(overrides)
+
+        return cls.from_parameters(parameters=parameters, geometry=geometry, database=database)
+
+    @classmethod
     def from_parameters(
         cls, parameters: Dict[str, Any], geometry: MatGeometry, database: HashDatabase
     ) -> 'CardRecogniser':
-        """Build from a flat config dict, the keys being those of ``configs/recognise_photos.toml``."""
+        """Build from a flat config dict, the keys being those of ``configs/card_recogniser.toml``."""
         locator = MatLocator(geometry=geometry, minimum_markers=parameters['minimum_markers'])
         finder = CardFinder(
             geometry=geometry,
@@ -119,6 +145,7 @@ class CardRecogniser:
             )
 
         face_map = self.finder.face_map(image=image, location=location)
+        initial_mask = face_map.mask.copy()
         view = PhotoView(image=image, image_to_mat=location.homography)
         accepted = []  # type: List[CardMatch]
         rejected = []  # type: List[CardMatch]
@@ -155,6 +182,8 @@ class CardRecogniser:
             rejected=rejected + repeated,
             seconds=time.monotonic() - started,
             searches=searches,
+            face_mask=initial_mask,
+            face_mask_pixels_per_mm=face_map.pixels_per_mm,
         )
 
     def _best_in_blob(
@@ -176,6 +205,15 @@ class CardRecogniser:
                 return match, searches
 
         return best, searches
+
+
+def load_parameters(path: Optional[Union[str, Path]] = None) -> Dict[str, Any]:
+    """The recognition parameters, by default from the shared ``configs/card_recogniser.toml``."""
+    resolved = Path(path) if path is not None else paths.config_folder() / _PARAMETERS_FILE
+    if not resolved.is_absolute():
+        resolved = paths.from_root(str(resolved))
+
+    return config.read_toml(resolved)
 
 
 def _one_per_name(matches: List[CardMatch]) -> Tuple[List[CardMatch], List[CardMatch]]:

@@ -19,7 +19,7 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 0, tasks 0.1 through 0.8 done (0.7 and 0.8 on 2026-12-13).
+**Current phase:** 0, tasks 0.1 through 0.9 done (0.7 to 0.9 on 2026-12-13).
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff and vermin wired up.
@@ -31,7 +31,9 @@ cards, every one with a Scryfall oracle id), and every distinct art fetched into
 into `data/cube/hash_database.npz`, 2083 pHashes of 540 cards, in 15 seconds. The
 recogniser reads a photograph end to end (`runtime/card_recogniser.py`, run on
 saved photos by `offline/recognise_photos.py`): on the 0.7 session it names 166
-of the 191 cards and none wrongly. 288 tests passing, including a round trip
+of the 191 cards and none wrongly. The harness (`offline/score_photos.py`)
+scores it against the labels: **150 of the 158 gate cards (94.9%), none
+wrong**, short of the 98% gate. 303 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -87,10 +89,12 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 0.9**, the harness: score the recogniser against the
-labels of `data/photos/mat_photos_20261213_000028/` (photos 002, 011 and 013
-apart from the gate) and draw annotated images. It needs nothing new from Marco
-or the robot.
+**Next action:** **task 0.10**. The 0.9 scoring says where to start: all
+eight gate misses come from finding the cards (lamp glare in photos 006 and 007,
+and the overlapped Mana Leak), none from the hash or the thresholds. So first
+the card finder under glare, then the downscaling run for resolution, then the
+remaining open questions. Whether overlapping cards must be handled at all is
+Marco's call, since in a draft he lays the pack out himself.
 
 **Blocked on:** nothing.
 
@@ -508,10 +512,58 @@ match is much worse than a rejection, since a rejection can ask a human.
       s at worst (glare in 006); the Jetson is about five times slower, which
       1.x measures.
 
-- [ ] **0.9 Test harness.** Score top-1 accuracy over the labelled photos.
+- [x] **0.9 Test harness.** Score top-1 accuracy over the labelled photos.
       Report per-card match distance and margin, and write annotated output
       images (boxes plus predicted names plus confidence) for eyeballing. This
       is the tool that tunes every threshold in the system.
+
+      **Done 2026-12-13.** `offline/score_photos.py` with
+      `configs/score_photos.toml`, reading the session through
+      `offline/photo_session.py`. Per photo, each label is **recognised**,
+      **rejected** (only sighting turned down with the right guess, so a
+      threshold too strict) or **missed**, and each accepted card not on the
+      labels is **wrong**; cards are compared by oracle id. A label the
+      database cannot place stops the run with a suggestion rather than
+      counting as a miss. The gate (98%, no wrong card, both in the config) is
+      judged on the gate photos only, with 002, 011 and 013 scored apart.
+      Written to `scoring/` in the session folder: `summary.txt` (what it
+      prints, with each miss's note from its label file), `labels.csv`,
+      `detections.csv` (every result, accepted or not: the tuning data), and
+      one annotated JPEG per photo. An `image_scale` setting shrinks the photos
+      first, for the 0.10 resolution question, and a **threshold sweep**
+      re-judges the recorded results at other thresholds (approximate, since
+      the search itself would have run differently).
+
+      Beyond the wording: the annotated images also outline, in magenta,
+      everything the card finder marked as face, so a miss shows whether the
+      card was never found or found and rejected. And the recogniser's
+      parameters moved into a shared `configs/card_recogniser.toml`, so the
+      harness and the robot read the same values
+      ([DESIGN 12](DESIGN.md#12-conventions-inherited-from-the-robot-project)).
+      Writing the harness also showed the recogniser was not deterministic:
+      k-means split merged blobs from OpenCV's global random state, so a photo
+      could score differently depending on what ran before it. It is seeded
+      now, with a test.
+
+      **First scoring of `mat_photos_20261213_000028`:**
+
+      - **Gate photos: 150 of 158 recognised (94.9%), 0 wrong. Not passed.**
+        Kept apart: 16 of 33 (002 mat not found, 011 10 of 10, 013 6 of 8).
+      - Correct cards at distance 8 to 58 (median 24), margin 22 to 78. The
+        six wrong best guesses, all rejected, at 74 to 82, margins 4 to 22.
+        No card was rejected with the right guess.
+      - The sweep is flat: every maximum distance from 64 to 72 with any
+        minimum margin up to 18 gives the same 150 and 0 wrong; 56 loses one
+        card, 80 lets wrong ones through. **The thresholds are not what is
+        missing the eight cards.**
+      - The eight gate misses: Mana Leak in 005, 006 and 007, whose corner is
+        under Burst Lightning; in 006 Animate Dead, Yawgmoth's Will and Dark
+        Ritual; in 007 Yawgmoth's Will and Dark Ritual. The face outlines show
+        why. Under the desk lamp the glared left side of the field is marked
+        as one big face blob, swallowing Animate Dead and Yawgmoth's Will, and
+        Dark Ritual's dark art is marked only in fragments too small to count
+        as a card, so it is never searched. All of it is the card finder under
+        glare, which is where 0.10 starts.
 - [ ] **0.10 Decision point.** Review accuracy. Settle the open questions in
       [DESIGN.md section 13](DESIGN.md#13-open-questions) that phase 0 can
       answer empirically: **how much resolution recognition really needs**,

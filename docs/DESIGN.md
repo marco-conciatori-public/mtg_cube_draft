@@ -744,6 +744,13 @@ interpreters. See [10.2](#102-which-board-runs-the-recognition).
   arguments** must work, because scripts are launched from the IDE Run button.
   CLI args are overrides layered on config values, never the only way in. A
   config-only script with no CLI at all is fine and often preferable.
+- **One exception to one config per script: the recogniser's parameters**
+  live in the shared `configs/card_recogniser.toml` (since 0.9), read by
+  `recognise_photos.py`, the scoring harness `score_photos.py`, and the
+  robot's drafting service later. The harness exists to tune exactly those
+  values, and a copy in each script's config would let what the PC scores
+  drift away from what the robot runs. Each script names the file in its own
+  config (`recogniser_config`), so the zero-argument rule still holds.
 - **Paths must not depend on the current working directory.** The same script
   may run with the CWD at the project root or at the script's own folder.
   Anchor to a stable reference via a single shared project-root helper, not

@@ -1,0 +1,47 @@
+# The phase 0 test harness (task 0.9), read by mtg_cube_draft/offline/score_photos.py.
+#
+# The script has no command line interface: run it from the IDE with no arguments.
+#
+# The recogniser's own parameters (thresholds, search grids) are not here: they are in the
+# shared configs/card_recogniser.toml, which is what this harness exists to tune. Edit them
+# there, run this, compare.
+
+verbose = 1
+
+# --- input -------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory.
+# A capture session: photo_NNN.png, session.json and one layout_NN.cards.txt per layout.
+session_folder = "data/photos/mat_photos_20261213_000028"
+database_input = "data/cube/hash_database.npz"
+geometry_input = "configs/mat_geometry.toml"
+recogniser_config = "configs/card_recogniser.toml"
+# Photos to score, with or without the extension. Empty means every photo of the session.
+photo_names = []
+
+# Photos taken under conditions no draft should see, scored on their own and left out of the
+# gate. For this session (session_notes.md has the details): 002 has the robot's own shadow and
+# only two markers, 011 is darker than any real draft, 013 has a lamp glaring into the camera.
+photos_apart = ["photo_002", "photo_011", "photo_013"]
+
+# Shrink every photo by this factor before recognising it, 1.0 for full resolution. This is
+# how 0.10 finds out how much of the camera's resolution recognition actually uses.
+image_scale = 1.0
+
+# --- the gate ----------------------------------------------------------------------------
+# Phase 0 passes when the gate photos have at least this share of their cards recognised ...
+gate_minimum_accuracy = 0.98
+# ... and at most this many wrong. A rejection asks a human; a wrong card gets drafted.
+gate_maximum_wrong = 0
+
+# --- threshold sweep ---------------------------------------------------------------------
+# Re-judges the recorded results at every pair of these, to show where the thresholds could
+# sit. Approximate: confirm a promising pair by setting it in card_recogniser.toml and running
+# again. Empty lists turn the sweep off.
+sweep_maximum_distances = [48, 56, 64, 72, 80]
+sweep_minimum_margins = [6, 12, 18, 24]
+
+# --- output ------------------------------------------------------------------------------
+# Empty means a "scoring" folder inside the session folder. Rewritten on every run.
+output_folder = ""
+write_images = true
+image_quality = 90

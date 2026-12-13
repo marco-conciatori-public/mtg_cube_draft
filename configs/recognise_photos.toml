@@ -3,10 +3,9 @@
 #
 # The script has no command line interface: run it from the IDE with no arguments.
 #
-# Everything below "recognition" is a parameter of the runtime pipeline itself
-# (mtg_cube_draft/runtime/card_recogniser.py), which the robot will run with the same keys.
-# Task 0.10 settles them against the labelled photographs; the values here are the ones the
-# 0.8 prototype reached on the 0.7 session. DESIGN.md section 2 has the reasoning.
+# The recognition parameters themselves are not here: they are in the shared
+# configs/card_recogniser.toml, so this script, the scoring harness and the robot all run the
+# same recogniser.
 
 verbose = 1
 
@@ -14,51 +13,7 @@ verbose = 1
 # Relative paths are resolved against the project root, never the working directory.
 database_input = "data/cube/hash_database.npz"
 geometry_input = "configs/mat_geometry.toml"
+recogniser_config = "configs/card_recogniser.toml"
 photo_folder = "data/photos/mat_photos_20261213_000028"
 # File names inside photo_folder, with or without the extension. Empty means every image in it.
 photo_names = []
-
-# --- recognition: the mat ----------------------------------------------------------------
-# Markers that must be found, of the mat's four. Two adjacent markers fix the near edge well and
-# the far side badly.
-minimum_markers = 3
-
-# --- recognition: finding the cards ------------------------------------------------------
-# Resolution of the flat view of the mat that faces are found in. Only rough poses come out of
-# it, so it does not need the photograph's full resolution.
-flat_pixels_per_mm = 4.0
-# How far from the field's colour a pixel must be to count as card face, in Lab units. The
-# printed field photographs at about L 109 under the desk lamp.
-colour_threshold = 20.0
-# The search region is the printed field shrunk by this much, which absorbs the homography's
-# error at the edges of the mat (about 1.4 mm in the far corner in the 0.7 photographs).
-field_inset_mm = 3.0
-# The printed face inside a card's black border, width then height. Measured on the database.
-face_size_mm = [57.0, 82.0]
-# The sleeves in use, width then height.
-sleeve_size_mm = [66.0, 91.0]
-# The area of one card's face blob, used to tell how many cards a merged blob holds.
-face_area_mm2 = 4500.0
-
-# --- recognition: identifying them -------------------------------------------------------
-card_size_mm = [63.0, 88.0]
-# Accept a card when it is at most this many bits from its database image (of 256) ...
-# In the 0.7 photos correct cards came in at 58 or less and wrong best guesses at 74 or more.
-maximum_distance = 64
-# ... and the nearest different card is at least this many bits further. Correct cards had
-# margins of 22 or more; this is the line against a card the database does not hold.
-minimum_margin = 18
-
-# The pose search around each rough pose: shifts along the card's own axes out to the reach, in
-# steps, and turns either way likewise. The narrow search is tried first.
-narrow_reach_mm = 4.5
-narrow_step_mm = 1.5
-narrow_reach_degrees = 3.0
-narrow_step_degrees = 1.5
-# The wide search is tried when the narrow one finds nothing acceptable. It costs three times
-# as much and catches the partial faces whose centre is far from the card's.
-wide_search = true
-wide_reach_mm = 12.0
-wide_step_mm = 2.4
-wide_reach_degrees = 6.0
-wide_step_degrees = 3.0

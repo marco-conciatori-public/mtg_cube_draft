@@ -1,7 +1,7 @@
+import cv2
 import numpy
 import pytest
 
-from mtg_cube_draft import config, paths
 from mtg_cube_draft.runtime.card_recogniser import CardRecogniser
 from mtg_cube_draft.runtime.mat_geometry import MatGeometry
 
@@ -21,11 +21,7 @@ def database(card_database):
 @pytest.fixture
 def recogniser(database):
     """The shipped recognition config, so a committed value that breaks recognition fails here."""
-    parameters = config.import_args(toml_path=paths.config_folder() / 'recognise_photos.toml')
-
-    return CardRecogniser.from_parameters(
-        parameters=parameters, geometry=MatGeometry.load(), database=database
-    )
+    return CardRecogniser.from_config(geometry=MatGeometry.load(), database=database)
 
 
 def test_cards_are_named_and_placed_where_they_lie(mat_scene, bordered_card_picture, recogniser):
@@ -44,6 +40,9 @@ def test_cards_are_named_and_placed_where_they_lie(mat_scene, bordered_card_pict
 
     assert sorted(recognition.names) == sorted(laid)
     assert recognition.rejected == []
+    # Handed over for diagnosis, at the scale it was made at, and holding the three faces.
+    assert recognition.face_mask_pixels_per_mm == recogniser.finder.pixels_per_mm
+    assert recognition.face_mask[round(150 * 4.0), round(210 * 4.0)] == 255
     for card in recognition.cards:
         centre, angle = laid[card.name]
         assert numpy.hypot(*numpy.subtract(card.centre_mm, centre)) < _CENTRE_TOLERANCE_MM
@@ -92,6 +91,37 @@ def test_cards_in_white_sleeves_side_by_side_are_both_found(mat_scene, bordered_
     recognition = recogniser.recognise(photo)
 
     assert sorted(recognition.names) == ['Card 3', 'Card 4']
+
+
+def test_the_same_photo_gives_the_same_result_whatever_ran_before(
+    mat_scene, bordered_card_picture, recogniser
+):
+    """Splitting merged blobs is randomised; a harness that scored differently run to run would mislead."""
+    for seed, centre in ((3, (140.0, 150.0)), (4, (207.0, 152.0))):
+        mat_scene.place(
+            bordered_card_picture(seed=seed),
+            centre_mm=centre,
+            angle_degrees=10.0,
+            sleeve_colour=(235, 235, 235),
+        )
+    photo, _ = mat_scene.photograph()
+
+    first = recogniser.recognise(photo)
+    cv2.setRNGSeed(987654)
+    cv2.kmeans(
+        numpy.random.rand(50, 2).astype(numpy.float32),
+        3,
+        None,
+        (cv2.TERM_CRITERIA_MAX_ITER, 5, 0),
+        1,
+        cv2.KMEANS_PP_CENTERS,
+    )
+    second = recogniser.recognise(photo)
+
+    assert [(card.name, card.centre_mm, card.distance) for card in first.cards] == [
+        (card.name, card.centre_mm, card.distance) for card in second.cards
+    ]
+    assert first.searches == second.searches
 
 
 def test_a_card_outside_the_database_is_rejected_not_guessed(mat_scene, bordered_card_picture, recogniser):

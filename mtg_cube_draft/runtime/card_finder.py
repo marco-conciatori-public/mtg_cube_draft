@@ -62,6 +62,9 @@ _FIELD_FIT_DISTANCE = 14.0
 _FIELD_FIT_ROUNDS = 3
 # Two angle estimates closer than this are treated as the same seed.
 _SAME_ANGLE_DEGREES = 3.0
+# k-means starts from OpenCV's global random generator, so without a fixed seed the same photo
+# could be split differently depending on what ran before it, and score differently.
+_KMEANS_SEED = 1
 
 
 class CardSeed:
@@ -182,6 +185,7 @@ class FaceMap:
             return []
 
         criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 30, 0.5)
+        cv2.setRNGSeed(_KMEANS_SEED)
         _, labels, centres = cv2.kmeans(points, count, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
         seeds = []
         for index in range(count):
