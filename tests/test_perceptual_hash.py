@@ -100,3 +100,23 @@ def test_the_distance_matrix_agrees_with_the_single_one(card_picture):
     assert matrix[1][3] == perceptual_hash.hamming_distance(hashes[1], hashes[3])
     # The diagonal of the block compared against itself.
     assert matrix[0][0] == 0 and matrix[1][1] == 0
+
+
+@pytest.mark.parametrize('hash_size', [8, 16])
+def test_the_batched_hash_is_bit_for_bit_the_single_one(card_picture, hash_size):
+    """The matcher hashes its search crops in batches, so they must agree with the database."""
+    images = numpy.array([normalized(card_picture, seed=seed, hash_size=hash_size) for seed in range(12)])
+
+    batched = perceptual_hash.perceptual_hashes(images=images, hash_size=hash_size)
+
+    expected = numpy.array(
+        [perceptual_hash.perceptual_hash(image=image, hash_size=hash_size) for image in images]
+    )
+    assert numpy.array_equal(batched, expected)
+
+
+def test_the_batched_hash_refuses_images_of_the_wrong_size(card_picture):
+    images = numpy.zeros((2, 32, 32), dtype=numpy.uint8)
+
+    with pytest.raises(ValueError, match='64x64'):
+        perceptual_hash.perceptual_hashes(images=images, hash_size=16)

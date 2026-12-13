@@ -72,6 +72,48 @@ def perceptual_hash(image, hash_size=DEFAULT_HASH_SIZE):
     return numpy.packbits(bits.flatten())
 
 
+def perceptual_hashes(images, hash_size=DEFAULT_HASH_SIZE):
+    """
+    :func:`perceptual_hash` of a whole stack of images at once, bit for bit the same.
+
+    The card matcher (0.8) hashes a few hundred slightly different crops of every card while it
+    searches for the exact pose, so one call per crop would spend most of its time in Python.
+    Here the DCT is two matrix products over the stack instead. Only the low frequency block is
+    ever computed, since that is all a hash keeps, and the matrix is the same orthonormal DCT-II
+    that ``cv2.dct`` applies, so the coefficients agree to float rounding and the bits agree
+    exactly (checked against :func:`perceptual_hash` in the tests).
+
+    :param images: ``(count, side, side)`` greyscale stack, ``side`` being
+        :func:`image_size_for` of ``hash_size``.
+    :return: ``(count, hash_length_in_bytes(hash_size))`` packed ``uint8`` hashes.
+    """
+    side = image_size_for(hash_size)
+    images = numpy.asarray(images)
+    if images.ndim != 3 or images.shape[1:] != (side, side):
+        raise ValueError(
+            f'A hash_size of {hash_size} expects a stack of {side}x{side} greyscale images, got '
+            f'shape {images.shape}.'
+        )
+
+    transform = _low_frequency_dct_matrix(hash_size)
+    coefficients = transform @ images.astype(numpy.float32) @ transform.T
+    flattened = coefficients.reshape(len(images), -1)
+    bits = flattened > numpy.median(flattened, axis=1, keepdims=True)
+
+    return numpy.packbits(bits, axis=1)
+
+
+def _low_frequency_dct_matrix(hash_size):
+    """The first ``hash_size`` rows of the orthonormal DCT-II matrix ``cv2.dct`` uses."""
+    side = image_size_for(hash_size)
+    samples = numpy.arange(side)
+    frequencies = numpy.arange(hash_size)[:, None]
+    matrix = numpy.sqrt(2.0 / side) * numpy.cos(numpy.pi * (2 * samples + 1) * frequencies / (2 * side))
+    matrix[0] /= numpy.sqrt(2.0)
+
+    return matrix.astype(numpy.float32)
+
+
 def hamming_distance(first, second):
     """Number of differing bits between two packed hashes."""
     return int(numpy.unpackbits(numpy.bitwise_xor(first, second)).sum())
