@@ -24,6 +24,22 @@ def test_a_label_is_a_name_with_an_optional_note(tmp_path):
     assert labels[1].describe() == 'Preordain  # Italian M11 printing, "Predestinare"'
 
 
+def test_a_note_starting_with_not_scored_takes_the_card_out_of_the_score(tmp_path):
+    path = tmp_path / 'layout_02.cards.txt'
+    path.write_text(
+        'Mana Leak  # Not scored: its corner is under Burst Lightning\n'
+        'Burst Lightning  # on top of Mana Leak, which is not scored\n',
+        encoding='utf-8',
+    )
+
+    covered, on_top = read_labels(path)
+
+    assert not covered.scored
+    assert covered.note == 'Not scored: its corner is under Burst Lightning'
+    # Only a note that starts with it counts, so prose that mentions it does not.
+    assert on_top.scored
+
+
 def test_a_card_listed_twice_is_refused(tmp_path):
     """A cube holds one copy of each card, so a second line is a slip, not a second card."""
     path = tmp_path / 'layout_01.cards.txt'

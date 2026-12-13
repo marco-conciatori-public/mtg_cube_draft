@@ -77,6 +77,29 @@ def test_each_label_and_each_result_gets_its_verdict(photo, oracle_ids):
     assert [detection.match.name for detection in score.wrong] == ['Card 9']
 
 
+def test_a_card_not_scored_counts_neither_way(oracle_ids):
+    """Recognised anyway it is not wrong, and missed it is not a miss."""
+    labels = (
+        Label('Card 1'),
+        Label('Card 2', note='not scored: under Card 1', scored=False),
+        Label('Card 3'),
+    )
+    photo = SessionPhoto(file_name='photo_001.png', path=None, layout=1, labels=labels)
+    result = recognition(cards=[match('Card 1'), match('Card 2')])
+
+    score = score_photos.judge(photo=photo, recognition=result, oracle_ids=oracle_ids, apart=False)
+
+    assert [(item.label.name, item.outcome) for item in score.outcomes] == [
+        ('Card 1', score_photos.RECOGNISED),
+        ('Card 3', score_photos.MISSED),
+    ]
+    assert score.wrong == []
+    assert score.unscored == [labels[1]]
+    totals = score_photos.totals([score])
+    assert (totals.labelled, totals.recognised, totals.not_scored) == (2, 1, 1)
+    assert score_photos.sweep(scores=[score], distances=[64], margins=[18])[(64, 18)] == (1, 0)
+
+
 def test_the_totals_count_cards_not_results(photo, oracle_ids):
     perfect = recognition(cards=[match(f'Card {index}') for index in range(1, 5)])
     partial = recognition(cards=[match('Card 1'), match('Card 9')])

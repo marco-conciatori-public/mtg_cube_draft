@@ -111,6 +111,7 @@ class CardRecogniser:
             face_size_mm=parameters['face_size_mm'],
             sleeve_size_mm=parameters['sleeve_size_mm'],
             face_area_mm2=parameters['face_area_mm2'],
+            minimum_blob_area_mm2=parameters['minimum_blob_area_mm2'],
         )
         wide_grid = None  # type: Optional[SearchGrid]
         if parameters['wide_search']:

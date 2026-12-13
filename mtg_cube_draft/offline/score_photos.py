@@ -62,6 +62,7 @@ REJECTED_FOUND = 'rejected, already found'
 RECOGNISED = 'recognised'
 REJECTED = 'rejected'
 MISSED = 'missed'
+NOT_SCORED = 'not scored'
 
 # BGR. Green and red for what counts, orange for the near misses worth a look, grey for the rest.
 _VERDICT_COLOURS = {
@@ -105,7 +106,13 @@ class PhotoScore:
     apart: bool
     recognition: Recognition
     detections: list[Detection] = field(default_factory=list)
+    # One per scored label. The labels marked "not scored" are only in unscored.
     outcomes: list[LabelOutcome] = field(default_factory=list)
+    unscored: list[Label] = field(default_factory=list)
+    # Oracle ids of every label, and of the scored ones: a card in the first and not the second
+    # counts neither way.
+    label_ids: set[str] = field(default_factory=set)
+    scored_ids: set[str] = field(default_factory=set)
 
     def count(self, outcome: str) -> int:
         return sum(item.outcome == outcome for item in self.outcomes)
@@ -123,6 +130,7 @@ class Totals:
     rejected: int = 0
     missed: int = 0
     wrong: int = 0
+    not_scored: int = 0
     mat_not_found: int = 0
 
     @property
@@ -245,6 +253,8 @@ def judge(
 
     outcomes = []
     for oracle_id, label in expected.items():
+        if not label.scored:
+            continue
         correct = [d for d in detections if d.verdict == CORRECT and d.match.oracle_id == oracle_id]
         right_guesses = [
             d for d in detections if d.verdict == REJECTED_RIGHT and d.match.oracle_id == oracle_id
@@ -258,7 +268,14 @@ def judge(
             outcomes.append(LabelOutcome(label=label, outcome=MISSED))
 
     return PhotoScore(
-        photo=photo, apart=apart, recognition=recognition, detections=detections, outcomes=outcomes
+        photo=photo,
+        apart=apart,
+        recognition=recognition,
+        detections=detections,
+        outcomes=outcomes,
+        unscored=[label for label in photo.labels if not label.scored],
+        label_ids=set(expected),
+        scored_ids={oracle_id for oracle_id, label in expected.items() if label.scored},
     )
 
 
@@ -271,6 +288,7 @@ def totals(scores: list[PhotoScore]) -> Totals:
         result.rejected += score.count(REJECTED)
         result.missed += score.count(MISSED)
         result.wrong += len(score.wrong)
+        result.not_scored += len(score.unscored)
         result.mat_not_found += not score.recognition.location.found
 
     return result
@@ -297,14 +315,8 @@ def sweep(
                     for d in score.detections
                     if d.match.distance <= maximum_distance and d.match.margin >= minimum_margin
                 }
-                # Every result naming a card on the labels has one of these verdicts.
-                on_labels = {
-                    d.match.oracle_id
-                    for d in score.detections
-                    if d.verdict in (CORRECT, REJECTED_RIGHT, REJECTED_FOUND)
-                }
-                recognised += len(passing & on_labels)
-                wrong += len(passing - on_labels)
+                recognised += len(passing & score.scored_ids)
+                wrong += len(passing - score.label_ids)
             results[(maximum_distance, minimum_margin)] = (recognised, wrong)
 
     return results
@@ -379,6 +391,7 @@ def annotate(image: numpy.ndarray, score: PhotoScore, geometry: MatGeometry) -> 
     banner += [
         f'{item.outcome}: {item.label.describe()}' for item in score.outcomes if item.outcome != RECOGNISED
     ]
+    banner += [f'{NOT_SCORED}: {label.describe()}' for label in score.unscored]
     banner += _LEGEND
     _draw_panel(canvas, banner, origin=(10, 10), text_scale=text_scale * 1.1)
 
@@ -407,6 +420,9 @@ def write_label_table(scores: list[PhotoScore], path: Path) -> None:
                         item.label.note,
                     ]
                 )
+            for label in score.unscored:
+                row = [score.photo.file_name, score.photo.layout, score.apart, label.name, NOT_SCORED]
+                writer.writerow([*row, '', '', '', label.note])
 
 
 def write_detection_table(scores: list[PhotoScore], path: Path) -> None:
@@ -472,6 +488,10 @@ def _photo_lines(score: PhotoScore) -> list[str]:
     for detection in score.wrong:
         match = detection.match
         lines.append(f'    WRONG      {match.name} (distance {match.distance}, margin {match.margin})')
+    accepted_names = {detection.match.name for detection in score.detections if detection.accepted}
+    for label in score.unscored:
+        found = ' (recognised anyway)' if label.name in accepted_names else ''
+        lines.append(f'    {NOT_SCORED:<10} {label.describe()}{found}')
 
     return lines
 
@@ -481,6 +501,8 @@ def _totals_line(title: str, result: Totals) -> str:
         f'{title}: {result.recognised} of {result.labelled} cards recognised ({result.accuracy:.1%}), '
         f'{result.wrong} wrong, {result.rejected} rejected with the right guess, {result.missed} missed'
     )
+    if result.not_scored:
+        line += f'; {result.not_scored} not scored'
     if result.mat_not_found:
         line += f'; mat not found in {result.mat_not_found} of {result.photos} photos'
 

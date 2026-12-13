@@ -9,6 +9,11 @@ photographs. Several photos share a layout, since a layout was shot under severa
 A label is a card name with an optional note after a ``#``. The note is not decoration: it is
 where the unusual cases were written down (a proxy, glare, an overlap), and the scoring harness
 prints it beside a miss so that the miss explains itself.
+
+**A note that starts with "not scored"** takes the card out of the score: it is a case the
+recogniser is not asked to handle, such as a card half covered by another (Marco, 2026-12-13:
+he lays every pack out himself, so cards never overlap in a draft). The card stays on the
+labels, so that recognising it anyway is not counted as wrong.
 """
 
 import json
@@ -17,12 +22,14 @@ from pathlib import Path
 from typing import Any
 
 _SESSION_FILE = 'session.json'
+_NOT_SCORED = 'not scored'
 
 
 @dataclass(frozen=True)
 class Label:
     name: str
     note: str = ''
+    scored: bool = True
 
     def describe(self) -> str:
         return f'{self.name}  # {self.note}' if self.note else self.name
@@ -83,6 +90,7 @@ def read_labels(path: Path) -> list[Label]:
         if any(label.name == name for label in labels):
             # A cube holds one copy of each card, so this is a typo or a copy-paste slip.
             raise ValueError(f'"{name}" is listed twice in "{path}" (line {line_number}).')
-        labels.append(Label(name=name, note=note.strip()))
+        note = note.strip()
+        labels.append(Label(name=name, note=note, scored=not note.lower().startswith(_NOT_SCORED)))
 
     return labels

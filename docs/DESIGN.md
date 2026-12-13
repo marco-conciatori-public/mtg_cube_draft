@@ -11,7 +11,10 @@ draft (a singleton pool of ~600 cards, one copy each).
 Loop, from the robot's point of view:
 
 1. Humans lay a pack (15 cards at the start of a pack, decreasing by one per
-   pick) face-up on a mat in front of the robot.
+   pick) face-up on a mat in front of the robot. **No card overlaps another**
+   (decided 2026-12-13): Marco lays every pack out himself, so a half-covered
+   card is a case the recogniser is not asked to handle, and the scoring
+   leaves the one in the 0.7 photographs out.
 2. A human presses a button to signal "look and choose".
 3. The robot recognises every card on the mat.
 4. The robot picks one, using its pool and the draft state as context.

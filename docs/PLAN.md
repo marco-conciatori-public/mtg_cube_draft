@@ -32,8 +32,8 @@ into `data/cube/hash_database.npz`, 2083 pHashes of 540 cards, in 15 seconds. Th
 recogniser reads a photograph end to end (`runtime/card_recogniser.py`, run on
 saved photos by `offline/recognise_photos.py`): on the 0.7 session it names 166
 of the 191 cards and none wrongly. The harness (`offline/score_photos.py`)
-scores it against the labels: **150 of the 158 gate cards (94.9%), none
-wrong**, short of the 98% gate. 303 tests passing, including a round trip
+scores it against the labels: **150 of the 155 gate cards (96.8%), none
+wrong**, short of the 98% gate (overlaps, out of scope, not scored). 303 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -90,11 +90,12 @@ Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
 **Next action:** **task 0.10**. The 0.9 scoring says where to start: all
-eight gate misses come from finding the cards (lamp glare in photos 006 and 007,
-and the overlapped Mana Leak), none from the hash or the thresholds. So first
-the card finder under glare, then the downscaling run for resolution, then the
-remaining open questions. Whether overlapping cards must be handled at all is
-Marco's call, since in a draft he lays the pack out himself.
+five gate misses come from finding the cards under the lamp's glare in photos
+006 and 007, none from the hash or the thresholds (overlaps are out of scope,
+decided 2026-12-13). First the minimum blob area (800 mm² instead of 1200
+finds Dark Ritual in both photos, and passes the gate at 152 of 155, pending
+Marco's yes), then glare, then the downscaling run for resolution, then the
+remaining open questions.
 
 **Blocked on:** nothing.
 
@@ -564,6 +565,14 @@ match is much worse than a rejection, since a rejection can ask a human.
         Dark Ritual's dark art is marked only in fragments too small to count
         as a card, so it is never searched. All of it is the card finder under
         glare, which is where 0.10 starts.
+
+      **Then, the same day: overlapping cards are out of scope** (Marco: he
+      lays every pack out himself). A label note starting with "not scored"
+      now takes a card out of the score without letting its recognition count
+      as wrong, and Mana Leak in layout 2 carries one. **Gate photos: 150 of
+      155 (96.8%), 0 wrong.** The minimum blob area became a setting
+      (`minimum_blob_area_mm2`, still 1200), since it is what drops Dark
+      Ritual's largest fragment at 1160 mm².
 - [ ] **0.10 Decision point.** Review accuracy. Settle the open questions in
       [DESIGN.md section 13](DESIGN.md#13-open-questions) that phase 0 can
       answer empirically: **how much resolution recognition really needs**,

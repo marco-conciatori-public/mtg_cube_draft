@@ -28,6 +28,10 @@ face_size_mm = [57.0, 82.0]
 sleeve_size_mm = [66.0, 91.0]
 # The area of one card's face blob, used to tell how many cards a merged blob holds.
 face_area_mm2 = 4500.0
+# Smaller blobs are not searched at all. Too high, and a card whose dark art leaves only
+# fragments of its face marked is never found (Dark Ritual under the lamp in photos 006 and
+# 007, whose largest fragment was 1160 mm2); too low, and specks cost searches.
+minimum_blob_area_mm2 = 1200.0
 
 # --- recognition: identifying them -------------------------------------------------------
 card_size_mm = [63.0, 88.0]
