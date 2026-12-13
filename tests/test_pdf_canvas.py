@@ -1,13 +1,15 @@
 """
 The PDF writer is hand-rolled, so it gets checked against a real parser rather than only
-against itself. pypdf is a development-only dependency and never reaches the robot.
+against itself. pypdf is a development-only dependency and never reaches the robot, so where
+the suite runs on the Jetson, from the Jetson repo's venv, this module is skipped.
 """
 
 import pytest
-from pypdf import PdfReader
 
 from mtg_cube_draft.offline import pdf_canvas
 from mtg_cube_draft.offline.pdf_canvas import PdfCanvas
+
+PdfReader = pytest.importorskip('pypdf').PdfReader
 
 _BLACK = (0, 0, 0)
 
