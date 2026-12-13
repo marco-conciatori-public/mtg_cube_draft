@@ -168,6 +168,18 @@ class CardRecogniser:
             locator=locator, finder=finder, matcher=matcher, processing_scale=parameters['processing_scale']
         )
 
+    def locate(self, image: numpy.ndarray) -> MatLocation:
+        """
+        Only where the mat is in ``image``, found as :meth:`recognise` finds it: on the photo shrunk
+        by ``processing_scale``, which keeps markers the full size can lose. The location maps the
+        pixels of ``image`` as passed in. The focus sweep needs this before it can measure the mat.
+        """
+        scale = self.processing_scale
+        if scale != 1.0:
+            image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+
+        return _unscaled(self.locator.locate(image), scale=scale)
+
     def recognise(self, image: numpy.ndarray) -> Recognition:
         """
         Every card on the mat in ``image``.

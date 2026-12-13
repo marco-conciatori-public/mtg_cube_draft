@@ -168,6 +168,17 @@ def test_the_location_maps_the_photo_as_passed_in_whatever_it_was_shrunk_to(mat_
     assert numpy.abs(recognition.location.image_to_mat(pixels) - truth).max() < 0.5
 
 
+def test_locating_alone_maps_the_photo_as_recognising_does(mat_scene, recogniser):
+    photo, _ = mat_scene.photograph()
+    pixels = numpy.array([[300.0, 250.0], [1100.0, 800.0], [1900.0, 1400.0]])
+
+    location = recogniser.locate(photo)
+
+    assert location.found
+    expected = recogniser.recognise(photo).location.image_to_mat(pixels)
+    assert numpy.abs(location.image_to_mat(pixels) - expected).max() < 1e-6
+
+
 def test_a_scale_that_would_enlarge_is_refused(recogniser):
     with pytest.raises(ValueError, match='processing_scale'):
         CardRecogniser(
