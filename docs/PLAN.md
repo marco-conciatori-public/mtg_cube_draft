@@ -19,8 +19,9 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 to 1.3 the same day. 1.4 is
-written and deployed on both boards; its run through the mode switch waits for Marco at the robot.
+**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 to 1.4 the same day: the
+robot now enters the drafting sub-mode, aims the arm camera at the mat, sets its own focus, and
+names the cards on it when the touch panel's LOOK is tapped.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -97,9 +98,8 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** finish **task 1.4** at the robot, which needs Marco there: entering the
-drafting sub-mode passes through vision, whose tracking can drive the wheels. With the mat
-under the arm camera: enter it, check the focus sweep finds the mat, tap LOOK. Then **1.5**.
+**Next action:** **task 1.5**, capture and the glare sweep, starting from 1.4's drafting
+pose as the centre pose; the side poses move the arm, so trying them needs Marco at the robot.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides)
 and the glare sweep (1.5 tries it).
 
@@ -736,7 +736,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         sub-mode (`SUB_MODE_DRAFTING`, named now, in the mode list from 1.4)
         and with the Jetson connected, with a test. The Jetson needed nothing:
         an unknown command there is logged and ignored.
-- [ ] 1.4 **Drafting sub-mode of the autonomous mode**, exclusive
+- [x] 1.4 **Drafting sub-mode of the autonomous mode**, exclusive
       ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
       the vision tracking's sibling: the autonomous mode gets two sub-modes,
       vision and drafting (Marco, 2026-12-13). The RDK X3 tells the Jetson with
@@ -754,10 +754,10 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       instead. The "look and choose" trigger is a button on the touch panel,
       which already stays awake in the autonomous mode.
 
-      **Written and deployed 2026-12-13; not ticked until it has run at the
-      robot.** Commits: `robot_link` 12066bb (the mode and sub-mode names),
-      the RDK X3 repo 886bbb5, this repo 72f75fa and af52943, the Jetson repo
-      969e88e and f494374.
+      **Done 2026-12-13**, run at the robot with Marco there. Commits:
+      `robot_link` 12066bb (the mode and sub-mode names), the RDK X3 repo
+      886bbb5 and 28b0477, this repo 72f75fa and af52943, the Jetson repo
+      969e88e, f494374, 74eb230 and 230cbb1.
       - **RDK X3:** the mode `autonomous_vision` became `autonomous`, with the
         sub-modes `vision` (first, Marco's call: see
         [DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)
@@ -788,13 +788,31 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         last look read. Deliberately plain: the warped view of the mat and
         the pick's name strip are 1.6.
       - **The draft state is not loaded**: there is none before phase 3.
-      - **Measured on the robot**, with no mat in view and no light: the
-        connect-time `set_draft_mode` arrives at the Jetson app. Then
-        `DraftService` driven by hand, with the Jetson app stopped (so without
-        the hand-over from the app's camera, which the run at the robot still
-        has to show): ready 15 to 18 s after entering, of which the sweep is
-        11 to 14 s (25 focus values); a look 0.5 to 0.8 s when it finds no
-        mat; the camera closed on leaving.
+      - **The arm pose came forward from 1.5.** The first run at the robot
+        showed the camera looking at the room: outside the arm sub-modes the
+        RDK X3 keeps the arm folded, so without a pose of its own the drafting
+        could not see the mat. Entering the sub-mode now moves the arm to the
+        drafting pose (`configs/draft_mode.yaml` in the RDK X3 repo, 5 servo
+        angles) before the Jetson is told, and leaving folds it. Marco aimed
+        the arm and stored it on a controller memory slot; the angles were read
+        off the servos with the app stopped. A stored slot now also prints its
+        angles, so recording it again is: aim, hold the slot, copy the angles.
+        It is a pose of the robot, not of a draft: the robot is parked to fit
+        it ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)).
+      - **The run at the robot**, 5 cards on the mat: from the user-controlled
+        mode through vision into drafting, the arm to its pose, the headlight
+        on. The first frame did not show the mat (the camera's own focus at
+        opening, as in the 0.7 session), so the sweep went over the middle of
+        the frame (245), found the mat and swept again over it: **focus 250**,
+        the very value the 0.7 photographs were taken at; ready **32.5 s**
+        after entering (about 15 when the first frame finds the mat). LOOK on
+        the panel: **all 5 cards named correctly, none unreadable, in 4.9 s**,
+        outlined in green on the panel. Leaving: the arm folded and the camera
+        went back to the app. Earlier, the Jetson service alone with no mat in
+        view: a sweep 11 to 14 s, a look 0.5 to 0.8 s.
+      - **The panel lists the cards as its picture shows them**, rows from the
+        top and each from the left, not alphabetically, which read as random
+        order at the robot (Marco). Checked on a 0.7 photo: three rows of five.
       - **The focus is set over the mat or not trusted.** With nothing in
         view the sweep measured noise (the same sharpness from 0 to 800) and
         settled on 475. So a mat not found on entering gets a sweep over the
@@ -803,7 +821,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         ([DESIGN 4](DESIGN.md#4-physical-setup)).
       - **1.5 no longer waits for the autofocus**, since the focus is locked
         here: its settling only has to cover an arm that has just moved.
-- [ ] 1.5 Frame capture and the adaptive glare sweep: centre pose first, arm
+- [ ] 1.5 Frame capture and the adaptive glare sweep: centre pose first (1.4's
+      drafting pose, already taken on entering the sub-mode), arm
       moves left and right only if cards are unresolved, best-of per card in mat
       coordinates. At every pose, a frame only counts once the sharpness over
       the mat has stopped changing, so that a camera still swaying from the

@@ -504,7 +504,10 @@ that means nothing. So when the mat is not found on entering, the sweep runs
 over the middle of the frame, where the mat is aimed, in case it was only too
 blurred for its markers, and the mat is looked for again; if it is still
 missing, the first look that finds it sweeps again over it and reads again,
-and what it read at the old focus is dropped.
+and what it read at the old focus is dropped. The first run at the robot went
+exactly that way: the first frame missed the mat, the sweep over the middle of
+the frame found 245, the mat was then found, and the sweep over it kept 250,
+the value of the 0.7 photographs.
 
 Combining a near-focus and a far-focus photograph was also considered, and is
 not needed: at this framing one focus value covers the whole mat. If a parking
@@ -797,6 +800,15 @@ complexity spent on a case that does not happen. Concretely:
   recognition, which is what keeps the draft pacing risk in PLAN manageable.
 - **Motors off** is part of entering the sub-mode, which is how the requirement
   in [4](#4-physical-setup) is met.
+- **The arm takes the drafting pose** on entering, and folds on leaving, as it
+  does everywhere outside the arm sub-modes (the RDK X3 folds it whenever one
+  is left). The pose is the robot's, five servo angles in the RDK X3 repo's
+  `configs/draft_mode.yaml`, recorded once by aiming the arm with the
+  controller; the robot is parked at the mat to fit it, so it is not
+  calibration per setup in the sense of [4](#4-physical-setup). It moves
+  before the Jetson is told, so the arm has arrived by the time the camera
+  has opened and settled. It is also the glare sweep's centre pose
+  ([6](#6-glare-handling)).
 
 **Its sibling is the vision tracking** (Marco, 2026-12-13). On the RDK X3 the
 autonomous mode becomes two sub-modes, vision and drafting, the way the
