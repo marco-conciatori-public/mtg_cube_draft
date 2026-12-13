@@ -19,7 +19,7 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 and 1.2 the same day.
+**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 to 1.3 the same day.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -94,9 +94,11 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 1.3**, the drafting messages in `robot_link`. Still open
-to Marco's veto from 0.10: the mat's dark field (enrollment decides) and the
-glare sweep (1.5 tries it).
+**Next action:** **task 1.4**, the drafting sub-mode itself, on both boards.
+Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides)
+and the glare sweep (1.5 tries it). For 2.4, not before: which voice announces
+the picks, since Gemini TTS's free tier cannot say 45 a day
+([DESIGN 13](DESIGN.md#13-open-questions)).
 
 **Blocked on:** nothing.
 
@@ -699,13 +701,44 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         `scp` into the submodule's `data/cube/`, again after every rebuild
         (`docs/jetson_setup.md` in the Jetson repo).
       - The test that needs `pypdf` skips itself where it is missing.
-- [ ] 1.3 New message types in `robot_link` (entering and leaving the drafting
+- [x] 1.3 New message types in `robot_link` (entering and leaving the drafting
       sub-mode, `pack_recognized`, and so on), placed the way the package is
       laid out by then: command channel messages in `protocol.py`, anything
       the touch panel shows or sends in `panel.py`. Commit and push in
       `robot_link`, then bump the submodule pointer in both robot repos.
+
+      **Done 2026-12-13.** `robot_link` 614abeb: on the command channel,
+      `set_draft_mode` (`active`, RDK X3 to Jetson, a state sent again on
+      every connect) and `draft_look`; on the panel, the `draft_look` command
+      and the `draft` status of the Jetson app (state, error, the last look's
+      cards and the count of looks), plus what the HUD frames show while
+      drafting. The flow is in
+      [DESIGN 10.4](DESIGN.md#104-who-tells-whom-what). Bumped in the RDK X3
+      repo (e1ed402) and the Jetson repo (04f5903).
+
+      Beyond the wording:
+      - **The command channel's messages went to a new `drafting.py`**, not
+        `protocol.py`, which is framing only and names no command: the other
+        commands are named by the handlers on each side.
+      - **No `pack_recognized` or `pick_made`.** Everything that uses a result
+        runs on the Jetson, the panel and the speech included, so nothing on
+        the RDK X3 would read them
+        ([DESIGN 10.4](DESIGN.md#104-who-tells-whom-what)).
+      - **The trigger goes through the RDK X3**, as a panel command it forwards
+        to the Jetson, rather than straight from the panel to the Jetson app,
+        whose status server takes no commands (same section).
+      - **The RDK X3 repo got its handler now, not in 1.4**: its panel server
+        refuses to start when a panel command has no handler, so the bump alone
+        would have stopped its main app. It forwards a look only in the drafting
+        sub-mode (`SUB_MODE_DRAFTING`, named now, in the mode list from 1.4)
+        and with the Jetson connected, with a test. The Jetson needed nothing:
+        an unknown command there is logged and ignored.
 - [ ] 1.4 **Drafting sub-mode of the autonomous mode**, exclusive
-      ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)).
+      ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
+      the vision tracking's sibling: the autonomous mode gets two sub-modes,
+      vision and drafting (Marco, 2026-12-13). The RDK X3 tells the Jetson with
+      `set_draft_mode`, also whenever the Jetson connects, and the Jetson
+      publishes the `draft` status (1.3).
       Entering it switches the drive motors off, has the Jetson take the arm
       camera at 2592x1944, run the automatic focus sweep and lock the sharpest
       value ([DESIGN 4](DESIGN.md#4-physical-setup)), switch the headlight on
@@ -743,6 +776,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       pack, plus a small colour-commitment bonus from the pool.
 - [ ] 2.3 [M] Produce the pick-order ratings for the cube.
 - [ ] 2.4 Announce the pick by TTS over the existing audio bridge (port 65435).
+      First settle which voice: Gemini TTS's free tier cannot say a draft's 45
+      picks in a day ([DESIGN 13](DESIGN.md#13-open-questions)).
 - [ ] 2.5 Highlight the chosen card in the touch panel overlay.
 - [ ] 2.6 Refuse-to-guess path: speak "I can't read the card on the left"
       instead of picking blind.

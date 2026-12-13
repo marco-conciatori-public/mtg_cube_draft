@@ -684,10 +684,11 @@ Three pieces, mirroring the existing `robot_link` pattern:
 | **Robot repo** (`yahboom_rdk_x3_robot`) | The drafting sub-mode of the autonomous mode ([10.3](#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)), motors off while in it, TTS playback, later arm pointing. |
 
 Consumed as a **git submodule**, same as `robot_link`, for consistency with the
-existing pattern. New message types (`pack_recognized`, `pick_made`, and so on)
-belong in `robot_link`, since both computers need them, placed the way that
-package is laid out by then: as of December 2026 the command channel's messages
-are in `protocol.py` and the touch panel's in `panel.py`.
+existing pattern. The messages between the two computers belong in `robot_link`,
+since both need them: the command channel's in `robot_link/drafting.py`, the
+touch panel's in `panel.py`, both since 1.3. Fewer than first planned: the
+recognition result never leaves the Jetson
+([10.4](#104-who-tells-whom-what)).
 
 ### 10.1 Internal split: `offline/` vs `runtime/`
 
@@ -736,8 +737,8 @@ sets the time of a pick ([2.5](#25-why-the-hash-finds-the-pose-08)).
 ### 10.3 Drafting is an exclusive sub-mode of the autonomous mode
 
 **Decided 2026-12-08.** Drafting is entered as a sub-mode of the robot's
-autonomous mode (`MODE_AUTONOMOUS_VISION` on the RDK X3 today), and while in it
-the drafting pipeline **has the robot to itself**. Entering the sub-mode
+autonomous mode, and while in it the drafting pipeline **has the robot to
+itself**. Entering the sub-mode
 reserves the arm camera, switches the drive motors off, and starts everything a
 pick needs (camera open at full resolution, hash database loaded, draft state
 restored), and all of it stays up until the sub-mode is left.
@@ -756,6 +757,47 @@ complexity spent on a case that does not happen. Concretely:
   recognition, which is what keeps the draft pacing risk in PLAN manageable.
 - **Motors off** is part of entering the sub-mode, which is how the requirement
   in [4](#4-physical-setup) is met.
+
+**Its sibling is the vision tracking** (Marco, 2026-12-13). On the RDK X3 the
+autonomous mode becomes two sub-modes, vision and drafting, the way the
+user-controlled mode already has wheels, forward and inverse kinematics, and
+the panel's "next sub-mode" button moves between them. Today's
+`MODE_AUTONOMOUS_VISION` has no sub-modes, so 1.4 gives it its two. Being
+siblings makes them exclusive by construction, which is what the drafting
+needs: the tracking drives the wheels, and the drafting wants them off. The
+camera is not what keeps them apart, since the tracking uses the RDK X3's own
+camera, on its BPU, and the drafting the arm camera on the Jetson.
+
+### 10.4 Who tells whom what
+
+**Settled by 1.3**, as `robot_link/drafting.py` and `robot_link/panel.py`
+spell out:
+
+- **The RDK X3 owns the sub-mode.** Entering and leaving it, it sends the
+  Jetson `set_draft_mode` with `active` true or false. That is a state, not an
+  event: it is sent again whenever the Jetson connects, so a Jetson app that
+  restarts mid-draft picks the draft up again instead of waiting for a mode
+  change that already happened.
+- **The trigger goes through the RDK X3.** The panel's "look and choose" is a
+  panel command (`draft_look`), like every other button, which the RDK X3
+  forwards to the Jetson over the command channel, or refuses with the reason
+  (not in the sub-mode, the Jetson not connected), which the panel shows. The
+  panel runs on the Jetson, so a direct line to the Jetson app would save a
+  hop over the wired link, a few milliseconds. But that app's status server
+  takes no commands, and opening a second command path into it for one button
+  would double what the panel has to speak, while the RDK X3, which knows the
+  mode, is the one placed to refuse. A button on the robot's body can trigger a
+  look the same way later.
+- **The result stays on the Jetson.** Everything that uses it runs there: the
+  panel reads it from the Jetson app's status (`draft`, with the names of the
+  last look) and frames (the capture with the cards outlined), and the speech
+  is synthesised there and only streamed to the RDK X3's speaker as audio. So
+  the `pack_recognized` and `pick_made` messages first planned in
+  [10](#10-repository-layout-and-integration) were not made: nothing on the RDK
+  X3 would read them.
+- **The Jetson asks the RDK X3 for nothing yet.** The arm poses of the glare
+  sweep (1.5) and the pointing ([7](#7-signalling-the-pick)) are the first
+  things that will, and their messages come with them.
 
 ## 11. Tooling and Python versions
 
@@ -940,6 +982,15 @@ What stands:
   (with `ArucoDetector`), numpy 1.24.3 and tomli 2.0.1. The recogniser runs
   there unchanged, 3.8 times slower than on the Jetson, and 1.1 did not
   overturn 10.2.
+- **Which voice says the pick?** Found during 1.3, to settle in 2.4. The robot's
+  speech is Gemini TTS (`gemini-3.1-flash-tts-preview`), on the free tier, which
+  allows about 20 requests a day per model and is shared with Marco's own voice
+  use. A draft is 45 picks, so one request per announcement does not fit in a
+  day, let alone with the asking-for-help lines of
+  [7](#7-signalling-the-pick). Candidates: one clip per card recorded ahead,
+  the way the robot's fixed notices already are (540 cards at 20 a day is a
+  month, unless one request can say many names and the clip is cut), a speech
+  engine that runs on the Jetson itself, or a paid tier.
 
 ## 14. References
 
