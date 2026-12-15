@@ -1,0 +1,481 @@
+import json
+import wave
+from types import SimpleNamespace
+
+import pytest
+from google.genai import errors
+
+from mtg_cube_draft import config, paths
+from mtg_cube_draft.offline import record_card_clips
+from mtg_cube_draft.offline.record_card_clips import Audio, ClipFailed
+
+RATE = 24000
+
+KEYS = {'GEMINI_API_KEY_FREE_1': 'key-one', 'GEMINI_API_KEY_FREE_2': 'key-two'}
+
+LOTUS = 'I pick Black Lotus.'
+GIVER = 'I pick Giver of Runes.'
+LIFE_DEATH = 'I pick Life and Death.'
+
+
+def pcm(seconds: float = 1.5) -> bytes:
+    return bytes(int(seconds * RATE) * 2)
+
+
+def api_error(code: int, status: str, message: str, details: list | None = None) -> errors.APIError:
+    error_class = errors.ClientError if code < 500 else errors.ServerError
+
+    return error_class(
+        code, {'error': {'code': code, 'message': message, 'status': status, 'details': details or []}}
+    )
+
+
+def quota_error(period: str, retry_delay: str = '44s') -> errors.APIError:
+    """A 429 shaped like Gemini's, naming the quota it hit and how long to wait."""
+    return api_error(
+        code=429,
+        status='RESOURCE_EXHAUSTED',
+        message=f'You exceeded your current quota. Please retry in {retry_delay[:-1]}.2s.',
+        details=[
+            {
+                '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                'violations': [{'quotaId': f'GenerateRequestsPer{period}PerProjectPerModel-FreeTier'}],
+            },
+            {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': retry_delay},
+        ],
+    )
+
+
+def overloaded() -> errors.APIError:
+    return api_error(code=503, status='UNAVAILABLE', message='The model is overloaded.')
+
+
+class RemoteProtocolError(Exception):
+    """Named like httpx's, which is how a dropped connection is recognised."""
+
+
+class FakeSpeaker:
+    """
+    Answers with a clip unless ``answers`` says otherwise.
+
+    ``answers`` maps (key, text), or just a key, to a list of what to do on each call: an
+    exception to raise, or None for a normal clip. Once a list runs out, calls succeed.
+    """
+
+    def __init__(self, answers: dict | None = None):
+        self.answers = {key: list(value) for key, value in (answers or {}).items()}
+        self.calls: list[tuple[str, str]] = []
+
+    def __call__(self, api_key: str, text: str) -> Audio:
+        self.calls.append((api_key, text))
+        for selector in ((api_key, text), api_key):
+            queue = self.answers.get(selector)
+            if queue:
+                outcome = queue.pop(0) if len(queue) > 1 else queue[0]
+                if outcome is not None:
+                    raise outcome
+                break
+
+        return Audio(pcm=pcm(), sample_rate=RATE)
+
+    @property
+    def texts(self) -> list[str]:
+        return [text for _, text in self.calls]
+
+
+class FakeClock:
+    """Time that moves only when something sleeps."""
+
+    def __init__(self):
+        self.now = 0.0
+        self.sleeps: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+@pytest.fixture
+def shipped_parameters():
+    return config.import_args(toml_path=paths.config_folder() / 'record_card_clips.toml')
+
+
+def write_cube(folder):
+    """cube_cards.json as ingest_cube_list.py writes it, and the CubeCobra export with Elo."""
+    folder.mkdir(parents=True, exist_ok=True)
+    cards = [
+        {'name': 'Giver of Runes', 'oracle_id': 'oracle-giver'},
+        {'name': 'Life // Death', 'oracle_id': 'oracle-life-death'},
+        {'name': 'Black Lotus', 'oracle_id': 'oracle-lotus'},
+    ]
+    (folder / 'cube_cards.json').write_text(json.dumps({'card_count': 3, 'cards': cards}), encoding='utf-8')
+    export = {
+        'cards': {
+            'mainboard': [
+                {'details': {'oracle_id': 'oracle-giver', 'elo': 1408.3}},
+                # Life // Death has no Elo, so it goes last whatever its place in the cube.
+                {'details': {'oracle_id': 'oracle-life-death'}},
+                {'details': {'oracle_id': 'oracle-lotus', 'elo': 1821.0}},
+            ],
+            'basics': ['not a card entry'],
+        }
+    }
+    (folder / 'export.json').write_text(json.dumps(export), encoding='utf-8')
+
+
+@pytest.fixture
+def parameters(shipped_parameters, tmp_path):
+    write_cube(tmp_path)
+
+    return {
+        **shipped_parameters,
+        'verbose': 0,
+        'cards_input': str(tmp_path / 'cube_cards.json'),
+        'elo_source': str(tmp_path / 'export.json'),
+        'env_file': str(tmp_path / 'absent.env'),
+        'clip_folder': str(tmp_path / 'clips'),
+        'manifest_output': str(tmp_path / 'card_clips.json'),
+        # The pace is real, and there is no server here to be polite to; _Pacer is tested below.
+        'seconds_between_requests': 0.0,
+    }
+
+
+def run(parameters, speaker, environ=None, clock=None):
+    clock = clock or FakeClock()
+
+    return record_card_clips.record(
+        parameters,
+        speaker=speaker,
+        environ=KEYS if environ is None else environ,
+        sleep=clock.sleep,
+        clock=clock,
+    )
+
+
+def manifest(parameters) -> dict:
+    with open(parameters['manifest_output'], encoding='utf-8') as file:
+        return json.load(file)
+
+
+# --- the happy path -----------------------------------------------------------------------
+
+
+def test_every_card_is_recorded_best_elo_first(parameters):
+    speaker = FakeSpeaker()
+
+    result = run(parameters, speaker)
+
+    assert speaker.texts == [LOTUS, GIVER, LIFE_DEATH]
+    assert result.done_at_end == 3
+    assert result.recorded == ['Black Lotus', 'Giver of Runes', 'Life // Death']
+    clips = manifest(parameters)['clips']
+    assert clips['oracle-lotus']['text'] == LOTUS
+    assert clips['oracle-lotus']['voice_name'] == parameters['voice_name']
+
+
+def test_a_clip_is_a_wav_the_robot_speakers_take(parameters):
+    run(parameters, FakeSpeaker())
+
+    with wave.open(str(paths.from_root(parameters['clip_folder'], 'oracle-lotus.wav')), 'rb') as clip:
+        assert (clip.getnchannels(), clip.getsampwidth(), clip.getframerate()) == (1, 2, RATE)
+        assert clip.getnframes() == int(1.5 * RATE)
+
+
+def test_cube_order_is_kept_when_asked_for(parameters):
+    speaker = FakeSpeaker()
+
+    run({**parameters, 'order': 'cube'}, speaker)
+
+    assert speaker.texts == [GIVER, LIFE_DEATH, LOTUS]
+
+
+def test_a_missing_export_falls_back_to_cube_order(parameters, tmp_path):
+    speaker = FakeSpeaker()
+
+    run({**parameters, 'elo_source': str(tmp_path / 'nowhere.json')}, speaker)
+
+    assert speaker.texts == [GIVER, LIFE_DEATH, LOTUS]
+
+
+def test_a_spoken_name_override_wins(parameters):
+    speaker = FakeSpeaker()
+
+    run({**parameters, 'spoken_names': {'Life // Death': 'Life, Death'}}, speaker)
+
+    assert 'I pick Life, Death.' in speaker.texts
+
+
+def test_a_template_without_the_name_is_refused(parameters):
+    with pytest.raises(ValueError, match='name'):
+        run({**parameters, 'message_template': 'I pick this one.'}, FakeSpeaker())
+
+
+# --- resuming -----------------------------------------------------------------------------
+
+
+def test_a_rerun_asks_for_nothing_already_done(parameters):
+    run(parameters, FakeSpeaker())
+    speaker = FakeSpeaker()
+
+    result = run(parameters, speaker)
+
+    assert speaker.calls == []
+    assert result.stopped_because == 'every card has its clip'
+
+
+def test_a_changed_text_rerecords_only_that_card(parameters):
+    run(parameters, FakeSpeaker())
+    speaker = FakeSpeaker()
+
+    result = run({**parameters, 'spoken_names': {'Giver of Runes': 'Giver of Runes!'}}, speaker)
+
+    assert speaker.texts == ['I pick Giver of Runes!.']
+    assert result.stale_at_start == 1
+
+
+def test_a_changed_voice_rerecords_every_card(parameters):
+    run(parameters, FakeSpeaker())
+    speaker = FakeSpeaker()
+
+    run({**parameters, 'voice_name': 'kore'}, speaker)
+
+    assert len(speaker.calls) == 3
+
+
+def test_a_deleted_clip_is_recorded_again(parameters):
+    run(parameters, FakeSpeaker())
+    paths.from_root(parameters['clip_folder'], 'oracle-giver.wav').unlink()
+    speaker = FakeSpeaker()
+
+    run(parameters, speaker)
+
+    assert speaker.texts == [GIVER]
+
+
+# --- keys and quotas ----------------------------------------------------------------------
+
+
+def test_a_spent_key_hands_over_to_the_next_without_losing_the_card(parameters):
+    speaker = FakeSpeaker({'key-one': [quota_error('Day')]})
+
+    result = run(parameters, speaker)
+
+    assert speaker.calls == [
+        ('key-one', LOTUS),
+        ('key-two', LOTUS),
+        ('key-two', GIVER),
+        ('key-two', LIFE_DEATH),
+    ]
+    assert result.keys_spent == ['GEMINI_API_KEY_FREE_1']
+    assert result.done_at_end == 3
+
+
+def test_when_every_key_is_spent_the_run_stops_and_the_next_one_resumes(parameters):
+    speaker = FakeSpeaker({('key-one', GIVER): [quota_error('Day')], 'key-two': [quota_error('Day')]})
+
+    first = run(parameters, speaker)
+
+    assert first.done_at_end == 1
+    assert first.stopped_because.startswith('every key')
+    assert first.keys_spent == list(KEYS)
+
+    second = run(parameters, FakeSpeaker())
+
+    assert second.recorded == ['Giver of Runes', 'Life // Death']
+
+
+def test_a_per_minute_limit_is_waited_out_as_asked(parameters):
+    clock = FakeClock()
+    speaker = FakeSpeaker({('key-one', LOTUS): [quota_error('Minute', retry_delay='44s'), None]})
+
+    result = run(parameters, speaker, clock=clock)
+
+    assert 44.0 in clock.sleeps
+    assert result.done_at_end == 3
+    assert result.keys_spent == []
+
+
+def test_overload_fails_the_card_after_its_attempts_and_the_run_goes_on(parameters):
+    speaker = FakeSpeaker({('key-one', LOTUS): [overloaded()]})
+
+    result = run({**parameters, 'max_attempts': 2}, speaker)
+
+    assert speaker.texts == [LOTUS, LOTUS, GIVER, LIFE_DEATH]
+    assert list(result.failed) == ['Black Lotus']
+    assert result.done_at_end == 2
+
+
+def test_a_dropped_connection_is_retried(parameters):
+    speaker = FakeSpeaker({('key-one', LOTUS): [RemoteProtocolError('Server disconnected'), None]})
+
+    result = run(parameters, speaker)
+
+    assert result.failed == {}
+    assert speaker.texts[:2] == [LOTUS, LOTUS]
+
+
+def test_failures_in_a_row_stop_the_run(parameters):
+    speaker = FakeSpeaker({'key-one': [overloaded()]})
+
+    result = run({**parameters, 'max_attempts': 1, 'max_consecutive_failures': 2}, speaker)
+
+    assert speaker.texts == [LOTUS, GIVER]
+    assert 'in a row' in result.stopped_because
+
+
+def test_a_rejected_key_is_skipped_and_reported(parameters):
+    invalid = api_error(
+        code=400,
+        status='INVALID_ARGUMENT',
+        message='API key not valid. Please pass a valid API key.',
+        details=[{'@type': 'type.googleapis.com/google.rpc.ErrorInfo', 'reason': 'API_KEY_INVALID'}],
+    )
+    speaker = FakeSpeaker({'key-one': [invalid]})
+
+    result = run(parameters, speaker)
+
+    assert list(result.keys_rejected) == ['GEMINI_API_KEY_FREE_1']
+    assert result.done_at_end == 3
+
+
+def test_a_bug_is_not_swallowed_as_a_failed_clip(parameters):
+    with pytest.raises(TypeError):
+        run(parameters, FakeSpeaker({'key-one': [TypeError('a bug')]}))
+
+
+def test_the_cap_stops_after_that_many_new_clips(parameters):
+    speaker = FakeSpeaker()
+
+    result = run({**parameters, 'maximum_clips': 1}, speaker)
+
+    assert speaker.texts == [LOTUS]
+    assert result.done_at_end == 1
+
+
+def test_no_key_is_an_error_that_says_where_to_put_one(parameters):
+    with pytest.raises(RuntimeError, match='GEMINI_API_KEY_FREE_'):
+        run(parameters, FakeSpeaker(), environ={})
+
+
+def test_requests_are_spaced_out(parameters):
+    clock = FakeClock()
+
+    run({**parameters, 'seconds_between_requests': 21.0}, FakeSpeaker(), clock=clock)
+
+    assert clock.sleeps == [21.0, 21.0]
+
+
+def test_a_per_day_429_is_told_apart_from_a_per_minute_one():
+    assert record_card_clips.is_daily_quota(quota_error('Day'))
+    assert not record_card_clips.is_daily_quota(quota_error('Minute'))
+    assert not record_card_clips.is_daily_quota(overloaded())
+    assert record_card_clips.retry_delay_seconds(quota_error('Minute', retry_delay='7s')) == 7.0
+
+
+# --- reading the env file -----------------------------------------------------------------
+
+
+def test_keys_come_in_natural_order_and_the_environment_wins(tmp_path):
+    env_file = tmp_path / '.env'
+    env_file.write_text(
+        '# a comment\n'
+        'GEMINI_API_KEY_FREE_10=ten\n'
+        'export GEMINI_API_KEY_FREE_2="two"\n'
+        '#GEMINI_API_KEY_FREE_3=commented out\n'
+        'GEMINI_API_KEY_FREE_4=\n'
+        'OTHER_KEY=other  # not a free key\n',
+        encoding='utf-8',
+    )
+
+    keys = record_card_clips.api_keys(
+        prefix='GEMINI_API_KEY_FREE_',
+        env_file=env_file,
+        environ={'GEMINI_API_KEY_FREE_10': 'ten from the environment'},
+    )
+
+    assert keys == {'GEMINI_API_KEY_FREE_2': 'two', 'GEMINI_API_KEY_FREE_10': 'ten from the environment'}
+
+
+def test_an_empty_prefix_is_refused(tmp_path):
+    with pytest.raises(ValueError):
+        record_card_clips.api_keys(prefix='', env_file=tmp_path / '.env', environ={})
+
+
+# --- the answer and the audio -------------------------------------------------------------
+
+
+def response(*parts, finish_reason='STOP'):
+    content = SimpleNamespace(parts=list(parts))
+
+    return SimpleNamespace(candidates=[SimpleNamespace(content=content, finish_reason=finish_reason)])
+
+
+def audio_part(data=b'\x00\x01', mime_type='audio/L16;codec=pcm;rate=24000'):
+    return SimpleNamespace(inline_data=SimpleNamespace(data=data, mime_type=mime_type))
+
+
+def test_the_audio_and_its_rate_are_read_from_the_answer():
+    audio = record_card_clips.audio_from_response(response(SimpleNamespace(inline_data=None), audio_part()))
+
+    assert audio == Audio(pcm=b'\x00\x01', sample_rate=24000)
+
+
+def test_an_answer_without_audio_is_a_failed_clip_not_an_empty_one():
+    with pytest.raises(ClipFailed, match='OTHER'):
+        record_card_clips.audio_from_response(response(finish_reason='OTHER'))
+
+
+def test_audio_that_is_not_raw_pcm_is_refused():
+    with pytest.raises(ClipFailed, match='mp3'):
+        record_card_clips.audio_from_response(response(audio_part(mime_type='audio/mp3')))
+
+
+@pytest.mark.parametrize(
+    ('audio', 'match'),
+    [
+        (Audio(pcm=pcm(), sample_rate=16000), 'Hz'),
+        (Audio(pcm=pcm(seconds=0.1), sample_rate=RATE), 'long'),
+        (Audio(pcm=pcm(seconds=20.0), sample_rate=RATE), 'long'),
+    ],
+)
+def test_audio_the_robot_cannot_use_is_refused(shipped_parameters, audio, match):
+    with pytest.raises(ClipFailed, match=match):
+        record_card_clips.check_audio(audio=audio, parameters=shipped_parameters)
+
+
+def test_a_refused_clip_is_not_saved(parameters):
+    class ShortSpeaker(FakeSpeaker):
+        def __call__(self, api_key, text):
+            super().__call__(api_key, text)
+            return Audio(pcm=pcm(seconds=0.1), sample_rate=RATE)
+
+    result = run({**parameters, 'max_consecutive_failures': 5}, ShortSpeaker())
+
+    assert result.done_at_end == 0
+    assert not paths.from_root(parameters['clip_folder'], 'oracle-lotus.wav').exists()
+
+
+# --- paths --------------------------------------------------------------------------------
+
+
+def test_relative_paths_are_resolved_against_the_project_root(shipped_parameters, relocate_project_root):
+    root = relocate_project_root()
+    write_cube(root / 'data' / 'cube')
+    parameters = {
+        **shipped_parameters,
+        'verbose': 0,
+        'cards_input': 'data/cube/cube_cards.json',
+        'elo_source': 'data/cube/export.json',
+        'env_file': 'absent.env',
+        'clip_folder': 'data/voice/cards',
+        'manifest_output': 'data/voice/card_clips.json',
+        'seconds_between_requests': 0.0,
+    }
+
+    run(parameters, FakeSpeaker())
+
+    assert (root / 'data' / 'voice' / 'cards' / 'oracle-lotus.wav').is_file()
+    assert (root / 'data' / 'voice' / 'card_clips.json').is_file()

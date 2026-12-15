@@ -23,6 +23,7 @@ dependencies = [
 # Development PC only: fetching card images, building the hash database, scoring
 # recognition accuracy. Never installed on the robot.
 offline = [
+    "google-genai>=3.9.0",
     "requests>=2.32",
 ]
 

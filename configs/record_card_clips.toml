@@ -1,0 +1,98 @@
+# Spoken card clips, read by mtg_cube_draft/offline/record_card_clips.py.
+#
+# The script has no command line interface: run it from the IDE with no arguments, once a day.
+# Each run records clips until every free key has used its daily quota, then stops; the next
+# run carries on where it left off, since a clip already on disk saying the current text is
+# never asked for again. 540 cards at 20 requests a day per key is about 9 days on 3 keys,
+# and in Elo order the first days already cover the cards the robot picks most.
+
+verbose = 1
+
+# --- input -------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory.
+cards_input = "data/cube/cube_cards.json"
+
+# Which cards are recorded first.
+#   "elo"   CubeCobra's draft Elo, highest first: how often drafters everywhere take the card
+#           over the others in its pack, so the best stand-in for the robot's pick order until
+#           task 2.3 produces this cube's own ratings. Cards with no Elo go last.
+#   "cube"  the order of cards_input.
+order = "elo"
+# The CubeCobra export (fetch_cube_list.py), which carries each card's Elo. Only read with
+# order = "elo"; if it is missing the run says so and falls back to cube order.
+elo_source = "data/cube/modovintage.json"
+
+# --- what is said ------------------------------------------------------------------------
+# The sentence for each card, {name} being its spoken name. A full sentence rather than the
+# bare name: a one-word input such as "Ponder" or "Show and Tell" can be taken for an
+# instruction, and the TTS model then refuses to answer in audio, which still costs a request.
+# Changing it makes every clip recorded so far stale: they are recorded again, a day's worth
+# per day, and a stale clip stays on disk and usable until its new one replaces it.
+message_template = "I pick {name}."
+
+# --- the voice ---------------------------------------------------------------------------
+# The robot's own TTS model and voice, copied from 'tts_parameters' in
+# voice_robot_interaction/configs/service_interface.yaml, so a card clip sounds like everything
+# else the robot says. Change both together with that file. Changing either makes every clip
+# stale, as above.
+model_name = "gemini-3.1-flash-tts-preview"
+voice_name = "enceladus"
+# Also the robot's ('api_version' in that file). google-genai 3.x defaults to "v1", which
+# rejects the speech settings: 400 'Unknown name "speechConfig"' on every request.
+api_version = "v1beta"
+# The robot's speaker rate (robot_link.endpoints.SPEAKER_SAMPLE_RATE): the Jetson streams the
+# frames to the RDK X3 without looking at them, so a clip at another rate would play as noise.
+# Gemini answers at 24 kHz; a clip that comes back at any other rate is refused, not resampled.
+sample_rate = 24000
+
+# --- keys --------------------------------------------------------------------------------
+# Every variable whose name starts with this prefix is a key, used one after the other in
+# natural name order (_2 before _10): when a key's daily quota runs out the next one takes
+# over. Read from the environment first, then from env_file. Never put the robot's own key
+# here: its TTS quota is the robot's voice for the day.
+api_key_env_prefix = "GEMINI_API_KEY_FREE_"
+# Relative to the project root, and gitignored: this repository is public.
+env_file = ".env"
+
+# --- request behaviour -------------------------------------------------------------------
+# On the free tier every request counts against the day's 20, failed ones included, so the
+# pace is set to stay under the per-minute limit rather than to bounce off it. 21 s keeps
+# under 3 requests a minute; a run of 60 clips then takes about 20 minutes.
+seconds_between_requests = 21.0
+timeout_seconds = 60.0
+# Attempts per clip for what clears by itself: a per-minute 429, a 5xx, a dropped connection.
+# Kept low because each attempt is a request out of the day's quota. A per-day 429 is never
+# retried: it moves to the next key.
+max_attempts = 3
+# Wait after a per-minute 429 that names no retryDelay. One that names one is honoured.
+rate_limit_wait_seconds = 60.0
+# First wait after a 5xx or a dropped connection, doubled at each further attempt.
+retry_backoff_seconds = 10.0
+# Stop the run after this many clips in a row fail: the service is down, or every request is
+# wrong the same way (a config error), and carrying on would only spend the quota on failures.
+max_consecutive_failures = 3
+
+# --- checks ------------------------------------------------------------------------------
+# A clip outside these lengths is thrown away and the card stays to do. "I pick Emrakul, the
+# Aeons Torn." is under 3 s; much longer means the model said something else as well.
+minimum_clip_seconds = 0.4
+maximum_clip_seconds = 8.0
+
+# Stop after this many new clips. 0 for no cap, the normal case; 1 to try the setup out.
+maximum_clips = 0
+
+# --- output ------------------------------------------------------------------------------
+# One mono 16 bit WAV per card, named by oracle id, which is what the recogniser reports a
+# card as; never by name, since "/" in "Life // Death" is not legal in a Windows filename.
+clip_folder = "data/voice/cards"
+# Every clip with its card and exactly what it says, written after each clip so a stopped run
+# loses nothing. A clip is done when its file exists and this records the current text, model
+# and voice for it.
+manifest_output = "data/voice/card_clips.json"
+
+# --- pronunciation -----------------------------------------------------------------------
+# Card name -> what to say instead, for names the TTS model gets wrong. Listen to the clips and
+# add a line here for any that sound off: only that card is recorded again. Without an entry,
+# a split card's " // " is said as " and ".
+[spoken_names]
+# "Thassa's Oracle" = "Thassa's Oracle"

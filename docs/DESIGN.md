@@ -674,6 +674,17 @@ Priority order, since 2026-12-13 (Marco):
    in bit by bit instead of all at once when the last of 540 is done. Recorded
    in the order of the pick ratings (PLAN 2.3), the first clips cover most of
    the picks, since the robot mostly takes each pack's best-rated card.
+
+   `offline/record_card_clips.py` records them (2026-12-15), one request per
+   clip, each named by oracle id, the recogniser's name for a card. Until 2.3
+   exists, CubeCobra's draft Elo, already in the cube export, stands in for the
+   ratings: it measures how often drafters on every cube take the card over the
+   rest of its pack, which is the same question. Every free key Marco has is
+   used in turn, so 540 clips take about 9 days on 3 keys. Asking for many
+   names in one request and cutting the audio at the pauses would take one or
+   two, but was not done: a list is read with list intonation, a pause inside
+   "Jace, the Mind Sculptor" can be cut too, and a bad cut is a wrong name said
+   aloud, the one thing worse than silence.
 3. **Point with the arm.** Added last, as theatre. Needs hand-eye calibration
    plus enough accuracy to disambiguate cards ~7cm apart, which a hobby 6-DOF
    arm will fight. If the point is a few cm off, the panel still resolves it.

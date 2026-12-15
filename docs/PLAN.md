@@ -42,7 +42,7 @@ it gives the same cards as on the PC, in 8 to 13 s for a full pack of 15, and
 since 1.2 it is deployed there as a submodule of the Jetson repo. Since 1.4 the
 Jetson app drives it in the drafting sub-mode (`card_drafting/` in the Jetson
 repo), after the library's own focus sweep (`runtime/focus_sweep.py`).
-316 tests passing, including a round trip
+348 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -862,6 +862,12 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       yet. **[M]** for recording the clips, a few at a time, in pick-rating
       order (2.3): Gemini TTS's free tier cannot say a draft's picks live
       ([DESIGN 13](DESIGN.md#13-open-questions), Marco 2026-12-13).
+      **Recording is a script since 2026-12-15:** `offline/record_card_clips.py`,
+      run once a day from the IDE, spends every free key's quota (keys in the
+      gitignored `.env`) and resumes where it stopped, into `data/voice/cards/`
+      plus the manifest `data/voice/card_clips.json`. It goes by CubeCobra Elo
+      until 2.3's ratings exist ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
+      Still to do here: copying the clips to the Jetson and playing them.
 - [ ] 2.5 Show the pick in the drafting view (1.6): a thick outline in its own
       colour, and its name in large type in the strip on the right. The
       primary signal ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).

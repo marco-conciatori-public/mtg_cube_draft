@@ -1,6 +1,9 @@
 .idea
 .venv
 
+# Gemini keys for offline/record_card_clips.py. This repository is public.
+.env
+
 CLAUDE.md
 
 __pycache__/
