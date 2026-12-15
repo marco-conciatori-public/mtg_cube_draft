@@ -685,6 +685,16 @@ Priority order, since 2026-12-13 (Marco):
    two, but was not done: a list is read with list intonation, a pause inside
    "Jace, the Mind Sculptor" can be cut too, and a bad cut is a wrong name said
    aloud, the one thing worse than silence.
+
+   An overloaded model (503 "high demand", or a dropped connection) stops the
+   run once 6 of its last 10 requests failed on it, retries included and across
+   keys, and the quota not spent waits for a later run. The first version
+   stopped after 3 clips failed in a row instead (2026-12-15): that spends 9
+   requests of a key's 20 before it stops, and never stops on a steady 70%
+   failure rate, since any clip that gets through resets it, which leaves about
+   6 clips per key instead of 20. Every failed request is also written to
+   `data/voice/api_errors.log`, since the console is gone by the time anyone
+   asks why a run stopped.
 3. **Point with the arm.** Added last, as theatre. Needs hand-eye calibration
    plus enough accuracy to disambiguate cards ~7cm apart, which a hobby 6-DOF
    arm will fight. If the point is a few cm off, the panel still resolves it.

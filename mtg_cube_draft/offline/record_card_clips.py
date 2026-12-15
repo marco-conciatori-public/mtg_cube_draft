@@ -24,6 +24,15 @@ itself, and for the per-day quota, which does not until the reset. Only the firs
 out; the second moves to the next key at once, because on the free tier every request counts
 against the day, failed ones included, so retrying a spent key buys nothing.
 
+**An overloaded model stops the run, judged over requests.** A 503 "high demand" or a dropped
+connection fails only its clip, but every attempt at it was a request out of the day's quota.
+So the run counts its last requests, retries included and across keys (an overloaded model is
+overloaded for every key), and stops once too many of them were overloads, keeping the rest of
+the quota for a later run. Counting failed clips in a row instead, as the first version did,
+spends three requests per clip before it counts one, and never fires on a steady 70% failure
+rate, since any clip that gets through resets it. Every failed request also goes to a log
+file, since the console that showed it is gone by the time anyone asks what it was.
+
 Development PC only: the robot plays these clips, it never makes them.
 
 Imports here are absolute rather than relative on purpose: this module is launched directly
@@ -35,6 +44,7 @@ import os
 import re
 import time
 import wave
+from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -88,8 +98,16 @@ _RETRY_DELAY_PATTERNS = (
 _TRANSPORT_ERROR_NAMES = frozenset(
     {'TransportError', 'RemoteProtocolError', 'RemoteDisconnected', 'ConnectionError', 'TimeoutException'}
 )
+# The statuses that mean the model lacks capacity right now (503 "high demand" above all), and
+# so count against the run's overload window. A 429 is a quota, never an overload.
+_OVERLOAD_STATUS_CODES = frozenset({500, 502, 503, 504})
 # Characters of an error's message kept for a log line, which only needs to say what it was.
 _REASON_LENGTH = 160
+# The log file's lines are longer: they are read after the fact, to find out what happened.
+_LOG_REASON_LENGTH = 300
+# Error texts should carry no key, but the log is a file that outlives the run, so anything
+# shaped like one is masked before it is written.
+_KEY_SHAPED = re.compile(r'AIza[0-9A-Za-z_\-]{10,}|AQ\.[0-9A-Za-z_\-.]{10,}|key=[^&\s]+')
 
 _MANIFEST_VERSION = 1
 
@@ -104,6 +122,14 @@ class KeyRejected(Exception):
 
 class ClipFailed(Exception):
     """This card's clip failed in a way that says nothing against the key. The card stays to do."""
+
+
+class ClipOverloaded(ClipFailed):
+    """The model stayed overloaded through this clip's attempts. The overload window judges the run."""
+
+
+class SustainedOverload(Exception):
+    """Too many of the run's recent requests failed on an overload: the run stops, a later one resumes."""
 
 
 @dataclass(frozen=True)
@@ -137,6 +163,11 @@ class RecordingRun:
     keys_rejected: dict[str, str] = field(default_factory=dict)
     stopped_because: str = ''
     done_at_end: int = 0
+    # Every request sent, retries included, and how many of those failed for any reason.
+    requests: int = 0
+    failed_requests: int = 0
+    # Where the failed requests were written, if any were.
+    error_log: Path | None = None
 
 
 def main(**overrides: Any) -> RecordingRun:
@@ -192,6 +223,12 @@ def record(
         if verbose >= _PROGRESS_PRINT_LEVEL:
             print(f'{len(to_do)} of {len(requests)} card clips to record. Keys in order: {", ".join(keys)}')
 
+        window = RequestWindow(
+            size=parameters['overload_window'],
+            max_failures=parameters['overload_max_failures'],
+            log_path=_resolve(parameters['api_error_log']) if parameters['api_error_log'] else None,
+            verbose=verbose,
+        )
         _record_clips(
             to_do=to_do,
             keys=keys,
@@ -201,8 +238,18 @@ def record(
             clip_folder=clip_folder,
             parameters=parameters,
             pacer=_Pacer(interval=parameters['seconds_between_requests'], sleep=sleep, clock=clock),
+            window=window,
             run=run,
         )
+        run.requests = window.requests
+        run.failed_requests = window.failed_requests
+        # Only a run that had something to log says how it ended there.
+        if window.logged:
+            window.note(
+                f'run ended: {len(run.recorded)} clip(s) recorded, {window.failed_requests} of '
+                f'{window.requests} request(s) failed, stopped because {run.stopped_because}'
+            )
+            run.error_log = window.log_path
 
     run.done_at_end = sum(1 for request in requests if is_current(manifest, request, parameters, clip_folder))
     if verbose >= _SUMMARY_PRINT_LEVEL:
@@ -484,41 +531,144 @@ class _Pacer:
             self._sleep(seconds)
 
 
+class RequestWindow:
+    """
+    The run's last ``size`` requests: stops the run once ``max_failures`` of them failed on an overload.
+
+    Every request is reported, retries included. Only overloads count (is_overload): a quota
+    429, a rejected key or an answer with no audio is logged but stays out of the window, since
+    none of them says the model lacks capacity. The window trips as soon as ``max_failures`` of
+    the last ``size`` failed, without waiting to be full, and a success does not reset it, so a
+    steady high failure rate stops the run too, not only an unbroken run of failures.
+
+    Every failed request, and every line added with note, is appended to ``log_path`` (if set)
+    with its local time, under a line that says when the run started. A run with nothing to
+    log writes nothing, so the file holds only runs worth looking at.
+    """
+
+    def __init__(self, size: int, max_failures: int, log_path: Path | None = None, verbose: int = 0) -> None:
+        if size < 1 or not 1 <= max_failures <= size:
+            raise ValueError(
+                f'overload_max_failures must be between 1 and overload_window, got {max_failures} of {size}.'
+            )
+        self.size = size
+        self.max_failures = max_failures
+        self.log_path = log_path
+        self.requests = 0
+        self.failed_requests = 0
+        # True for a request that failed on an overload, False for one that got an answer.
+        self._recent: deque[bool] = deque(maxlen=size)
+        self._verbose = verbose
+        self._started = datetime.now()
+        self._logged = False
+        self._log_broken = False
+
+    @property
+    def recent_failures(self) -> int:
+        return sum(self._recent)
+
+    @property
+    def logged(self) -> bool:
+        """True once this run has written to the log."""
+        return self._logged
+
+    def describe(self) -> str:
+        """The window's state, such as "4 of the last 10 requests overloaded (stops at 6 of 10)"."""
+        return (
+            f'{self.recent_failures} of the last {len(self._recent)} requests overloaded '
+            f'(stops at {self.max_failures} of {self.size})'
+        )
+
+    def succeeded(self) -> None:
+        self.requests += 1
+        self._recent.append(False)
+
+    def failed(self, error: Exception, key_name: str) -> None:
+        """Record a request that raised ``error``; raise SustainedOverload once the window trips."""
+        self.requests += 1
+        self.failed_requests += 1
+        counted = is_overload(error)
+        if counted:
+            self._recent.append(True)
+            verdict = self.describe()
+        elif is_daily_quota(error):
+            verdict = 'daily quota, not counted'
+        else:
+            verdict = 'not an overload, not counted'
+        self.note(f'{key_name}  {_reason(error, length=_LOG_REASON_LENGTH)}  [{verdict}]')
+
+        if counted and self.recent_failures >= self.max_failures:
+            reason = f'{self.recent_failures} of the last {len(self._recent)} requests failed on an overload'
+            self.note(f'STOP: {reason}')
+            raise SustainedOverload(reason) from error
+
+    def note(self, text: str) -> None:
+        """Append a line to the log: a failed request, a failed clip, the run's end."""
+        if self.log_path is None or self._log_broken:
+            return
+
+        lines = [] if self._logged else [f'--- run started {self._started:%Y-%m-%d %H:%M:%S}']
+        lines.append(f'{datetime.now():%Y-%m-%d %H:%M:%S}  {_KEY_SHAPED.sub("<key>", text)}')
+        try:
+            self.log_path.parent.mkdir(parents=True, exist_ok=True)
+            with self.log_path.open('a', encoding='utf-8', newline='\n') as log:
+                log.write(''.join(f'{line}\n' for line in lines))
+        except OSError as error:
+            # A log must never stop a run that is spending the day's quota.
+            self._log_broken = True
+            if self._verbose >= _SUMMARY_PRINT_LEVEL:
+                print(f'Could not write the API error log "{self.log_path}", carrying on without it: {error}')
+            return
+        self._logged = True
+
+
 def speak_with_retries(
     speaker: Speaker,
     api_key: str,
+    key_name: str,
     text: str,
     parameters: dict[str, Any],
     pacer: _Pacer,
+    window: RequestWindow,
 ) -> Audio:
     """
     One clip's audio, retrying what clears by itself.
 
-    Raises DailyQuotaUsed or KeyRejected when the key cannot go on, and ClipFailed when this
-    clip failed for any other API reason. Anything else is a bug and is left to propagate.
+    Every attempt is reported to ``window``, which raises SustainedOverload, with no further
+    attempt, once too many of the run's recent requests were overloads. Otherwise raises
+    DailyQuotaUsed or KeyRejected when the key cannot go on, ClipOverloaded when the model
+    stayed overloaded through every attempt, and ClipFailed when this clip failed for any other
+    API reason. Anything else is a bug and is left to propagate.
     """
     attempts = max(1, parameters['max_attempts'])
     for attempt in range(1, attempts + 1):
         pacer.wait_for_turn()
         try:
-            return speaker(api_key, text)
-        except ClipFailed:
+            audio = speaker(api_key, text)
+        except ClipFailed as failure:
+            # Answered, but with no audio in it: a request spent all the same.
+            window.failed(failure, key_name=key_name)
             raise
         except errors.APIError as error:
+            window.failed(error, key_name=key_name)
             if is_daily_quota(error):
                 raise DailyQuotaUsed(_reason(error)) from error
             if _is_key_rejected(error):
                 raise KeyRejected(_reason(error)) from error
             if error.code not in _TRANSIENT_STATUS_CODES or attempt == attempts:
-                raise ClipFailed(_reason(error)) from error
+                raise _clip_failure(error) from error
             # Kept under another name: Python unbinds an except clause's name when it ends.
             retried = error
         except Exception as error:
             if not _is_transport_error(error):
                 raise
+            window.failed(error, key_name=key_name)
             if attempt == attempts:
-                raise ClipFailed(_reason(error)) from error
+                raise _clip_failure(error) from error
             retried = error
+        else:
+            window.succeeded()
+            return audio
 
         wait = _wait_before_retry(error=retried, attempt=attempt, parameters=parameters)
         if parameters.get('verbose', 0) >= _PROGRESS_PRINT_LEVEL:
@@ -534,6 +684,25 @@ def is_daily_quota(error: Exception) -> bool:
         return False
 
     return bool(_PER_DAY_PATTERN.search(_error_text(error)))
+
+
+def is_overload(error: Exception) -> bool:
+    """
+    True when the model lacked the capacity to answer: a 5xx, 503 "high demand" above all, or a
+    dropped connection, which is how an overloaded endpoint often answers instead.
+    """
+    code = getattr(error, 'code', None)
+    if isinstance(code, int):
+        return code in _OVERLOAD_STATUS_CODES
+
+    return _is_transport_error(error)
+
+
+def _clip_failure(error: Exception) -> ClipFailed:
+    """The clip's failure for the error its last attempt ended on."""
+    failure_class = ClipOverloaded if is_overload(error) else ClipFailed
+
+    return failure_class(_reason(error))
 
 
 def retry_delay_seconds(error: Exception) -> float | None:
@@ -574,16 +743,18 @@ def _error_text(error: Exception) -> str:
     return f'{error} {detail_text}'
 
 
-def _reason(error: Exception) -> str:
+def _reason(error: Exception, length: int = _REASON_LENGTH) -> str:
     """The error's head for a log line, "429 RESOURCE_EXHAUSTED: ...", not the whole JSON body."""
     if isinstance(error, errors.APIError):
         head = f'{error.code} {error.status}'
-        message = (error.message or '').strip()
+        message = error.message or ''
     else:
         head = type(error).__name__
-        message = str(error).strip()
-    if len(message) > _REASON_LENGTH:
-        message = message[:_REASON_LENGTH] + '...'
+        message = str(error)
+    # On one line, since a log line is one line.
+    message = ' '.join(message.split())
+    if len(message) > length:
+        message = message[:length] + '...'
 
     return f'{head}: {message}' if message else head
 
@@ -600,6 +771,7 @@ def _record_clips(
     clip_folder: Path,
     parameters: dict[str, Any],
     pacer: _Pacer,
+    window: RequestWindow,
     run: RecordingRun,
 ) -> None:
     verbose = parameters.get('verbose', 0)
@@ -621,11 +793,19 @@ def _record_clips(
                 audio = speak_with_retries(
                     speaker=speaker,
                     api_key=keys[key_name],
+                    key_name=key_name,
                     text=request.text,
                     parameters=parameters,
                     pacer=pacer,
+                    window=window,
                 )
                 seconds = check_audio(audio=audio, parameters=parameters)
+            except SustainedOverload as overload:
+                # Not the next key: an overloaded model is overloaded for every key.
+                run.stopped_because = (
+                    f'{overload}: Gemini is overloaded, run again later, the quota not spent is kept'
+                )
+                return
             except DailyQuotaUsed as quota:
                 run.keys_spent.append(key_name)
                 key_position += 1
@@ -640,7 +820,11 @@ def _record_clips(
                 continue
             except ClipFailed as failure:
                 run.failed[request.card.name] = str(failure)
-                consecutive_failures += 1
+                # Overloads are the window's to judge, by request. What counts here is the
+                # rest, a refusal or a bad request: one that fails every clip is a config error.
+                if not isinstance(failure, ClipOverloaded):
+                    consecutive_failures += 1
+                window.note(f'{request.card.name}: failed, left for the next run ({failure})')
                 if verbose >= _PROGRESS_PRINT_LEVEL:
                     print(f'  {request.card.name}: failed, left for the next run ({failure})')
                 break
@@ -665,9 +849,12 @@ def _record_clips(
             run.stopped_because = 'every key has used its daily quota or was rejected'
             return
         if consecutive_failures >= parameters['max_consecutive_failures']:
-            # Either the service is down, or every request is wrong the same way (a config
-            # error): the reasons in the summary tell which.
-            run.stopped_because = f'{consecutive_failures} clips failed in a row, see why below'
+            # Every request is likely wrong the same way (a config error): the reasons in the
+            # summary tell.
+            run.stopped_because = (
+                f'{consecutive_failures} clips in a row failed for a reason other than an overload, '
+                f'see why below'
+            )
             return
 
     run.stopped_because = 'every card still to do was asked for'
@@ -752,6 +939,10 @@ def _print_summary(run: RecordingRun, clip_folder: Path) -> None:
             f'voice): they stay playable until their new recording replaces them.'
         )
     print(f'Stopped because {run.stopped_because}.')
+    if run.requests:
+        print(f'{run.requests} request(s) sent, retries included; {run.failed_requests} failed.')
+    if run.error_log is not None:
+        print(f'What failed, request by request: "{run.error_log}".')
     if run.keys_spent:
         print(f'Daily quota used: {", ".join(run.keys_spent)}. Run again after the reset, around 09:00.')
     for key_name, reason in run.keys_rejected.items():

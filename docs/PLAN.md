@@ -867,6 +867,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       gitignored `.env`) and resumes where it stopped, into `data/voice/cards/`
       plus the manifest `data/voice/card_clips.json`. It goes by CubeCobra Elo
       until 2.3's ratings exist ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
+      It stops early when the model is overloaded (6 of the last 10 requests),
+      and writes every failed request to `data/voice/api_errors.log`.
       Still to do here: copying the clips to the Jetson and playing them.
 - [ ] 2.5 Show the pick in the drafting view (1.6): a thick outline in its own
       colour, and its name in large type in the strip on the right. The

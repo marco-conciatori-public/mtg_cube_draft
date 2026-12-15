@@ -68,9 +68,21 @@ max_attempts = 3
 rate_limit_wait_seconds = 60.0
 # First wait after a 5xx or a dropped connection, doubled at each further attempt.
 retry_backoff_seconds = 10.0
-# Stop the run after this many clips in a row fail: the service is down, or every request is
-# wrong the same way (a config error), and carrying on would only spend the quota on failures.
+# Stop the run once this many of its last overload_window requests failed on an overload: a
+# 503 "high demand" or a dropped connection. Counted over requests, retries included, and
+# across keys, since every attempt is one of the day's 20 and an overloaded model is overloaded
+# for every key. A success does not reset it, so a steady high failure rate stops the run too:
+# at 70% failed, 20 requests would buy about 6 clips instead of 20. The quota not spent is kept
+# for a later run, the same day or the next.
+overload_window = 10
+overload_max_failures = 6
+# Stop the run after this many clips in a row fail for a reason other than an overload (a
+# refusal, a clip of the wrong length, a 400): every request is likely wrong the same way, a
+# config error, and carrying on would only spend the quota on failures.
 max_consecutive_failures = 3
+# Every failed request, with its time, key name and error, appended run after run. "" for none.
+# Gitignored with the rest of data/; a key in an error text is masked before it is written.
+api_error_log = "data/voice/api_errors.log"
 
 # --- checks ------------------------------------------------------------------------------
 # A clip outside these lengths is thrown away and the card stays to do. "I pick Emrakul, the

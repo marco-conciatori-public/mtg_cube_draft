@@ -46,8 +46,13 @@ def quota_error(period: str, retry_delay: str = '44s') -> errors.APIError:
     )
 
 
-def overloaded() -> errors.APIError:
-    return api_error(code=503, status='UNAVAILABLE', message='The model is overloaded.')
+def overloaded(message: str = 'This model is currently experiencing high demand.') -> errors.APIError:
+    return api_error(code=503, status='UNAVAILABLE', message=message)
+
+
+def bad_request() -> errors.APIError:
+    """What every request got while api_version was "v1": a config error, not a card's."""
+    return api_error(code=400, status='INVALID_ARGUMENT', message='Unknown name "speechConfig".')
 
 
 class RemoteProtocolError(Exception):
@@ -138,6 +143,7 @@ def parameters(shipped_parameters, tmp_path):
         'env_file': str(tmp_path / 'absent.env'),
         'clip_folder': str(tmp_path / 'clips'),
         'manifest_output': str(tmp_path / 'card_clips.json'),
+        'api_error_log': str(tmp_path / 'api_errors.log'),
         # The pace is real, and there is no server here to be polite to; _Pacer is tested below.
         'seconds_between_requests': 0.0,
     }
@@ -318,12 +324,133 @@ def test_a_dropped_connection_is_retried(parameters):
 
 
 def test_failures_in_a_row_stop_the_run(parameters):
+    speaker = FakeSpeaker({'key-one': [bad_request()]})
+
+    result = run({**parameters, 'max_consecutive_failures': 2}, speaker)
+
+    # A 400 is not retried: one request per clip.
+    assert speaker.texts == [LOTUS, GIVER]
+    assert 'in a row' in result.stopped_because
+
+
+# --- the overload window ------------------------------------------------------------------
+
+
+def test_a_steady_overload_stops_the_run_after_that_many_requests(parameters):
     speaker = FakeSpeaker({'key-one': [overloaded()]})
+
+    window = {'overload_window': 10, 'overload_max_failures': 6}
+
+    result = run({**parameters, 'max_attempts': 3, **window}, speaker)
+
+    # Two clips' worth of attempts, not the three clips (9 requests) the old rule took.
+    assert speaker.texts == [LOTUS] * 3 + [GIVER] * 3
+    assert 'overload' in result.stopped_because
+    assert (result.requests, result.failed_requests) == (6, 6)
+    # An overloaded model is overloaded for every key: the next key is kept for later.
+    assert result.keys_spent == []
+    assert 'key-two' not in {key for key, _ in speaker.calls}
+
+
+def test_a_success_does_not_reset_the_window(parameters):
+    # Every clip gets through on its second attempt, so no clip ever fails and a count of
+    # clips failed in a row would never stop this run, which spends two requests per clip.
+    speaker = FakeSpeaker(
+        {
+            ('key-one', LOTUS): [overloaded(), None],
+            ('key-one', GIVER): [overloaded(), None],
+            ('key-one', LIFE_DEATH): [overloaded(), None],
+        }
+    )
+
+    window = {'overload_window': 10, 'overload_max_failures': 3}
+
+    result = run({**parameters, 'max_attempts': 2, **window}, speaker)
+
+    assert result.recorded == ['Black Lotus', 'Giver of Runes']
+    assert result.requests == 5
+    assert 'overload' in result.stopped_because
+
+
+def test_overloaded_clips_do_not_count_as_failures_in_a_row(parameters):
+    speaker = FakeSpeaker({('key-one', LOTUS): [overloaded()], ('key-one', GIVER): [overloaded()]})
 
     result = run({**parameters, 'max_attempts': 1, 'max_consecutive_failures': 2}, speaker)
 
-    assert speaker.texts == [LOTUS, GIVER]
-    assert 'in a row' in result.stopped_because
+    assert result.recorded == ['Life // Death']
+    assert result.stopped_because == 'every card still to do was asked for'
+
+
+def test_quota_429s_stay_out_of_the_window(parameters):
+    speaker = FakeSpeaker(
+        {'key-one': [quota_error('Day')], ('key-two', GIVER): [quota_error('Minute'), None]}
+    )
+
+    # A window that trips on a single counted request.
+    result = run({**parameters, 'overload_window': 1, 'overload_max_failures': 1}, speaker)
+
+    assert result.done_at_end == 3
+    assert result.failed_requests == 2
+
+
+def test_a_window_that_cannot_trip_is_refused(parameters):
+    with pytest.raises(ValueError, match='overload_max_failures'):
+        run({**parameters, 'overload_window': 10, 'overload_max_failures': 11}, FakeSpeaker())
+
+
+def test_what_counts_as_an_overload():
+    assert record_card_clips.is_overload(overloaded())
+    assert record_card_clips.is_overload(api_error(code=500, status='INTERNAL', message='oops'))
+    assert record_card_clips.is_overload(RemoteProtocolError('Server disconnected without a response.'))
+    assert not record_card_clips.is_overload(quota_error('Minute'))
+    assert not record_card_clips.is_overload(bad_request())
+    assert not record_card_clips.is_overload(ClipFailed('the answer held no audio'))
+
+
+# --- the error log ------------------------------------------------------------------------
+
+
+def test_every_failed_request_is_logged_without_the_key(parameters):
+    leaky = overloaded(message='High demand for key=key-one, AIzaSyA1b2C3d4E5f6G7h8I9j0 says hello.')
+    speaker = FakeSpeaker({('key-one', LOTUS): [leaky, None]})
+
+    result = run(parameters, speaker)
+
+    log = paths.from_root(parameters['api_error_log']).read_text(encoding='utf-8')
+    assert result.error_log == paths.from_root(parameters['api_error_log'])
+    assert log.startswith('--- run started ')
+    assert 'GEMINI_API_KEY_FREE_1  503 UNAVAILABLE' in log
+    assert '1 of the last 1 requests overloaded' in log
+    assert 'key-one' not in log
+    assert 'AIza' not in log
+    assert 'run ended: 3 clip(s) recorded, 1 of 4 request(s) failed' in log
+
+
+def test_a_failed_clip_is_logged_with_its_card(parameters):
+    speaker = FakeSpeaker({('key-one', GIVER): [bad_request()]})
+
+    run(parameters, speaker)
+
+    log = paths.from_root(parameters['api_error_log']).read_text(encoding='utf-8')
+    assert 'not an overload, not counted' in log
+    assert 'Giver of Runes: failed, left for the next run (400 INVALID_ARGUMENT' in log
+
+
+def test_a_clean_run_writes_no_log(parameters):
+    result = run(parameters, FakeSpeaker())
+
+    assert result.error_log is None
+    assert not paths.from_root(parameters['api_error_log']).exists()
+
+
+def test_a_log_that_cannot_be_written_does_not_stop_the_run(parameters, tmp_path):
+    speaker = FakeSpeaker({('key-one', LOTUS): [overloaded(), None]})
+
+    # A folder where the file should be: opening it fails.
+    result = run({**parameters, 'api_error_log': str(tmp_path)}, speaker)
+
+    assert result.done_at_end == 3
+    assert result.error_log is None
 
 
 def test_a_rejected_key_is_skipped_and_reported(parameters):
