@@ -624,7 +624,21 @@ the model:
   frame.
 
 Tapping LOOK while parking means "go on from here": the parking ends where
-the robot stands and the look follows the focus sweep. The guide is in the
+the robot stands and the look follows the focus sweep. **A look that cannot
+see the whole mat brings the parking back**, then the sweep, since the robot
+is about to move: the mat not found, or its printed field running out of the
+frame. Not merely short of the parking's room to spare, since such a look
+still read every card and a parking would only cost a sweep. Marco found the
+need at the robot: LOOK tapped with half the mat in view ended the parking for
+good, and every look after it found no mat. A PARK button to re-check on
+demand was the other way, and was turned down (Marco, 2026-12-19): it adds a
+second button to a narrow strip and a command through the RDK X3, and still
+needs the user to notice, where the look is the moment a badly placed robot
+matters, and catches a robot bumped between looks too. A new instruction also
+shows only once it has held for half a second: with the mat at the edge of the
+view a marker is read in one frame and missed in the next, and the text
+flipped between "no mat in sight" and a move faster than it could be read. The
+outline on the live view stays each frame's own. The guide is in the
 library's `runtime/`, not in the Jetson repo with `scripts/aim_camera.py`, so
 the PC tests it against that pinhole model and a rendered mat photographed
 through it.

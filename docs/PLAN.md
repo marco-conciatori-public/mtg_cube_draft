@@ -24,9 +24,9 @@ robot now enters the drafting sub-mode, aims the arm camera at the mat, sets its
 names the cards on it when the touch panel's LOOK is tapped. On 2026-12-19 the box went: the
 robot drafts standing on the table at its edge, with a new drafting pose that read 15 of 15
 cards in 3.2 s; 1.5 became the parking guidance, and the glare sweep was dropped.
-The same day 1.5 was built and deployed: entering shows the mat live on the panel
-in 1.4 s with one parking instruction at a time, and the drafting is ready in 17 s
-with one focus sweep. It waits on Marco parking the robot by the panel alone.
+The same day 1.5 was built, deployed and done: entering shows the mat live on the
+panel in 1.4 s with one parking instruction at a time, Marco parked the robot by the
+panel alone, and the drafting is ready in 17 s with one focus sweep. Next is 1.6.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -843,7 +843,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         ([DESIGN 4](DESIGN.md#4-physical-setup)).
       - **1.5 no longer waits for the autofocus**, since the focus is locked
         here: its settling only has to cover an arm that has just moved.
-- [ ] 1.5 **Parking guidance on the touch panel**, for the robot standing on
+- [x] 1.5 **Parking guidance on the touch panel**, for the robot standing on
       the table at its edge, with no box, the arm in pose A
       ([DESIGN 4](DESIGN.md#4-physical-setup)). Reworded 2026-12-19 with
       Marco. It was "frame capture and the adaptive glare sweep": the sweep is
@@ -872,9 +872,22 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         is the library's own guide, which predicts each move through the
         homography and needs only two markers, not `aim_camera.py`'s; and
         "parked" holds for 1 s of frames (`parking_hold_seconds` in the
-        Jetson repo's `configs/drafting.yaml`). Still to see: Marco parking a
-        robot that starts off by several centimetres and turned, by the panel
-        alone, and LOOK tapped while parking.
+        Jetson repo's `configs/drafting.yaml`).
+      - **Done 2026-12-19, Marco at the robot:** he started it off by several
+        centimetres and turned, and parked it by the panel alone: the
+        instructions made sense and were "quite accurate", and it ended
+        parked well, reading 15 of 15. Two fixes came out of it (3e08313,
+        robot_link f2d0d32). LOOK tapped while only half the mat was in view
+        ended the parking for good: the mat was not found, so no sweep, and
+        every look after it found no mat, until he left and re-entered. Now a
+        look that cannot see the whole mat brings the parking back, then the
+        sweep; Marco chose that over a PARK button to re-check on demand
+        ([DESIGN 4](DESIGN.md#4-physical-setup)). And with the mat at the
+        edge of the view the instruction flipped between "no mat in sight" and
+        a move frame after frame; a new one now shows only once it has held
+        for 0.5 s (`parking_steady_seconds`). Deployed and an ordinary look
+        checked the same day; the return to the parking is tested on the PC
+        and still to be seen at the robot.
       - **Original to do:** when the sub-mode is entered, before the focus sweep, the
         drafting screen shows the arm camera live with the mat's outline and
         one instruction at a time (left or right, closer or further, turn),
