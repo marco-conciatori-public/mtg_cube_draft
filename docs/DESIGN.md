@@ -835,6 +835,17 @@ Priority order, since 2026-12-13 (Marco):
    - **A strip on the right**, about 260 px, with the pick's name in large type,
      wrapped, and later the pack and pick numbers.
 
+   **As built (1.6):** the Jetson draws the picture and the panel the strip,
+   from the `draft` status, so the strip's words never pass through a JPEG
+   and the pick can join it without changing the frames. The warp runs at
+   twice the size and is then shrunk by averaging: a warp only samples, and
+   the capture's near edge has about twice the pixels per millimetre the
+   panel shows. The names list beside it follows the picture's rows, worked
+   out in mat millimetres. The parking keeps the raw camera view, since what
+   it shows is where the mat sits in the frame, and so does a look that finds
+   no mat, since there is nothing to warp and the raw view shows what went
+   wrong.
+
    The two halves answer different questions. The name says which card; the
    picture says where it is, and whoever takes it out of the pack for the robot
    finds it by position faster than by reading the titles of 15 cards. The

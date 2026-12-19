@@ -26,7 +26,8 @@ robot drafts standing on the table at its edge, with a new drafting pose that re
 cards in 3.2 s; 1.5 became the parking guidance, and the glare sweep was dropped.
 The same day 1.5 was built, deployed and done: entering shows the mat live on the
 panel in 1.4 s with one parking instruction at a time, Marco parked the robot by the
-panel alone, and the drafting is ready in 17 s with one focus sweep. Next is 1.6.
+panel alone, and the drafting is ready in 17 s with one focus sweep. 1.6 is built
+(the stills show the mat from above) and waits on a look seen on the robot's panel.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -920,6 +921,18 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       drafting frames "its capture with the recognised cards outlined": bring
       it in line here, along with who draws the name strip, the Jetson in the
       frame or the panel from the `draft` status.
+      - **Built 2026-12-19, waiting on a look seen on the robot's panel** (the
+        robot was off, charging): the Jetson warps each still to the mat seen
+        from above, 1024 px across the A3 sheet, with its thin outlines
+        (Jetson repo 06a7ec9, `top_down` in `card_drafting/draft_service.py`).
+        On a 0.7 session photo it put every outline on its card, square-on,
+        the far edge at the top as the camera sees it. Settled here: the panel
+        draws the strip from the `draft` status, as since 1.4, and only the
+        picture comes from the Jetson (`robot_link` 3d6d9e7 says so); the
+        names list follows the picture's rows, now worked out in mat
+        millimetres. The parking stays the raw camera view, and a look that
+        finds no mat shows the raw capture. The pick's name and its thick
+        outline wait for 2.5, the strip for 2.5 too.
 - [ ] 1.7 **Enrollment mode.** Scan the physical cube in batches of 30 to 40 and
       report only the unmatched cards. Hand-label those and append them to the
       database. See [DESIGN.md 3.1](DESIGN.md#31-enrollment-pass). This is the
