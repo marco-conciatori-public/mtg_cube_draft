@@ -104,6 +104,32 @@ def test_too_close_it_is_told_back_or_to_move_the_mat(guide, geometry):
     assert advice.instruction.endswith('or the mat away') and centimetres(advice) >= 3
 
 
+@pytest.mark.parametrize('too_close_cm, needed_cm', [(7, 1), (10, 4), (20, 14)])
+def test_back_goes_only_as_far_as_it_needs(guide, geometry, too_close_cm, needed_cm):
+    """Seen at the robot (Marco, 2026-12-20): "back about 26 cm" where 2 or 3 would have done. Back used to go
+    on to the middle of the room, about 6 cm behind where the pose was set up, where the cards are smaller and
+    the table may have ended; now it goes as far as parks the robot, and 2 cm more for an "about" that falls
+    short."""
+    advice = guide.advise(sighting(geometry, back=-10.0 * too_close_cm), SHAPE)
+    assert advice.move == parking.BACK
+    assert needed_cm + 1 <= centimetres(advice) <= needed_cm + 3
+    moved = sighting(geometry, back=-10.0 * (too_close_cm - centimetres(advice)))
+    assert guide.advise(moved, SHAPE).ok
+
+
+def test_a_robot_off_to_one_side_and_a_little_close_is_told_sideways_not_back(guide, geometry):
+    """Moving back makes room on every side, the mat being smaller further away, so judged on all four sides
+    it used to win: "back about 14 cm" for a robot 5 cm off to its right."""
+    advice = guide.advise(sighting(geometry, sideways=50.0, back=-30.0), SHAPE)
+    assert advice.move == parking.LEFT and abs(centimetres(advice) - 5) <= 1
+
+
+def test_too_close_and_off_to_one_side_the_distance_comes_first_and_short(guide, geometry):
+    """The distance scales the mat in the frame, so it is fixed first, the sideways move judged after it."""
+    advice = guide.advise(sighting(geometry, sideways=120.0, back=-100.0), SHAPE)
+    assert advice.move == parking.BACK and centimetres(advice) <= 9
+
+
 @pytest.mark.parametrize('turned_left, move', [(10.0, parking.TURN_RIGHT), (-10.0, parking.TURN_LEFT)])
 def test_a_turned_robot_is_told_to_turn_square_first(guide, geometry, turned_left, move):
     advice = guide.advise(sighting(geometry, turned_left=turned_left, sideways=30.0), SHAPE)
@@ -141,6 +167,8 @@ def test_following_the_advice_parks_the_robot_from_wherever_it_starts(guide, geo
                     is_turn = key == 'turned_left'
                     robot[key] += step if is_turn else step * (centimetres(advice) or 3)
                 assert advice.ok, (start, robot, advice)
+                # never sent further back than it started or than the room needs
+                assert robot['back'] <= max(start['back'], 50.0), (start, robot)
 
 
 def test_one_marker_in_sight_says_which_way_the_rest_of_the_mat_is(guide, geometry):

@@ -12,13 +12,17 @@ or turn it. The camera looks along the robot's heading, so the robot's left is t
 One instruction at a time, the one that matters most, because the person parking watches the
 live view change and asks again with every frame: a list of three corrections that each change
 the other two would only be read once. The mat's homography maps the whole table, not only the
-mat, so it predicts where the mat would sit after a move along the table, with no camera model:
-the move and the distance kept are the ones that leave the mat the most room, in whole
-centimetres, taken as if the robot stood square to the mat, and the next frame corrects what
-that misses. A turn has no amount, since where the robot turns about is not in the picture, and
-"a little" then "a little more" is quicker to follow than a number of degrees. On a pinhole
-model of the drafting pose, following the advice parks the robot from up to 15 cm to either
-side, 30 cm too far or 12 degrees turned, in two or three instructions (tests/test_parking.py).
+mat, so it predicts where the mat would sit after a move along the table, with no camera model,
+in whole centimetres, taken as if the robot stood square to the mat; the next frame corrects what
+that misses. Each move fixes its own sides of the frame: closer or back the top and bottom,
+left or right the sides, and the distance comes first, since it scales the mat in the frame.
+Back goes only as far as it has to, as a robot further back reads smaller cards and may have
+no table behind it; closer and sideways go on to the middle of the room. A turn has no amount,
+since where the robot turns about is not in the picture, and "a little" then "a little more"
+is quicker to follow than a number of degrees. On a pinhole model of the drafting pose,
+following the advice parks the robot from up to 15 cm to either side, 10 cm too close, 30 cm
+too far or 12 degrees turned, in two or three instructions, about where the pose was set up
+(tests/test_parking.py).
 
 It finds the mat itself, on the photo shrunk as the recogniser shrinks it, but from **two markers**
 where recognition wants three. Two adjacent markers fix the far side of the mat badly, which a
@@ -74,6 +78,14 @@ _INSTRUCTIONS = {
 # The furthest move looked at, in centimetres: a robot further off than that is told the way, and
 # told again from the next frame.
 _REACH_CM = 60
+# the sides of the frame, as _room names them
+TOP, BOTTOM, LEFT_SIDE, RIGHT_SIDE = 'top', 'bottom', 'left', 'right'
+# How much further than the prediction says is enough a move back goes: an 'about' followed by hand
+# that falls a little short then still parks, at no cost, the room behind the robot being 24 cm.
+_BACK_MARGIN_CM = 2
+# A move back that the distance alone needs, extended by up to this much when that parks the robot
+# outright: one instruction instead of a second one sideways, for a mat a few centimetres smaller.
+_BACK_SLACK_CM = 4
 
 
 class ParkingAdvice:
@@ -204,38 +216,64 @@ class ParkingGuide:
 
         # The homography maps the whole table, not only the mat, so it predicts where the field would
         # be after each move: the robot moving one way is the mat moving the other way past it. Each
-        # move is scored by how far short of the room the field falls, summed over the four sides (the
-        # smallest room alone would miss a move that fixes one of two sides out at once), then by the
-        # smallest room, then by how evenly the field sits across the move's own axis, so a move goes
-        # on to centre the mat rather than stop at the edge of the room. The best move is kept, by the
-        # distance that scores best.
-        best_move, best_centimetres, best_score = None, 0, None
-        for move, direction in _MOVES.items():
-            score = self._score(outline, move=move, width=width, height=height)
-            if best_score is None or score > best_score:
-                best_score = score
-            for centimetres in range(1, _REACH_CM + 1):
-                moved = _project(to_image, self._field + direction * 10.0 * centimetres)
-                if moved is None:
-                    break  # past the camera's horizon: no picture of it to judge
-                score = self._score(moved, move=move, width=width, height=height)
-                if score > best_score:
-                    best_move, best_centimetres, best_score = move, centimetres, score
-        if best_move is None:
-            # no move along the table helps: the field is larger than the frame allows
-            return advice(BACK, 'Move the robot back, or the mat away')
+        # move is judged on its own sides only. Judged on all four, by the room short over them and
+        # then by the smallest room, back won whenever the robot was also off sideways: a mat further
+        # away is smaller, so moving back makes room everywhere, and the robot was sent 26 cm back
+        # where 2 or 3 would have done, ending further back than it needed with smaller cards (Marco,
+        # 2026-12-20). The distance comes first, since it scales the mat in the frame; the sideways
+        # moves are then judged at the distance the robot will be parked at.
+        short = {side for side, value in room.items() if value < self.minimum_room}
+        if short & {TOP, BOTTOM} or {LEFT_SIDE, RIGHT_SIDE} <= short:
+            if short & {TOP, BOTTOM} == {TOP}:
+                # the far edge out of the top: too far, closer to the middle of the room
+                centimetres = self._most_even(to_image, CLOSER, (TOP, BOTTOM), width=width, height=height)
+                return advice(CLOSER, _INSTRUCTIONS[CLOSER].format(centimetres=centimetres or 1))
+            # too close (the near edge out of the bottom), or the mat larger than the frame: back, as
+            # far as the sides out need and no further
+            sides = (TOP, BOTTOM) if short & {TOP, BOTTOM} else (LEFT_SIDE, RIGHT_SIDE)
+            enough = self._enough(to_image, BACK, sides, width=width, height=height)
+            if enough is None:
+                # no distance within reach does: the field is larger than the frame allows
+                return advice(BACK, 'Move the robot back, or the mat away')
+            parks = self._enough(to_image, BACK, tuple(room), width=width, height=height)
+            if parks is not None and parks <= enough + _BACK_SLACK_CM:
+                enough = parks
+            centimetres = min(enough + _BACK_MARGIN_CM, _REACH_CM)
+            return advice(BACK, _INSTRUCTIONS[BACK].format(centimetres=centimetres))
 
-        return advice(best_move, _INSTRUCTIONS[best_move].format(centimetres=best_centimetres))
+        # one side out: to the middle, since sideways costs nothing and leaves room both ways
+        move = LEFT if LEFT_SIDE in short else RIGHT
+        centimetres = self._most_even(to_image, move, (LEFT_SIDE, RIGHT_SIDE), width=width, height=height)
+        return advice(move, _INSTRUCTIONS[move].format(centimetres=centimetres or 1))
 
-    def _score(self, outline: numpy.ndarray, move: str, width: int, height: int) -> tuple[float, ...]:
-        """Larger is better: minus the shortfall of room summed over the sides, the smallest room, and
-        the smaller room across the move's axis."""
-        room = _room(outline, width=width, height=height)
-        shortfall = sum(max(0.0, self.minimum_room - value) for value in room.values())
-        sideways = move in (LEFT, RIGHT)
-        across = min(room['left'], room['right']) if sideways else min(room['top'], room['bottom'])
+    def _moved_rooms(self, to_image: numpy.ndarray, move: str, width: int, height: int):
+        """(centimetres, the room on each side) after each distance of move, to the reach or the horizon."""
+        for centimetres in range(1, _REACH_CM + 1):
+            moved = _project(to_image, self._field + _MOVES[move] * 10.0 * centimetres)
+            if moved is None:
+                return  # past the camera's horizon: no picture of it to judge
+            yield centimetres, _room(moved, width=width, height=height)
 
-        return round(-shortfall, 6), round(min(room.values()), 6), round(across, 6)
+    def _enough(
+        self, to_image: numpy.ndarray, move: str, sides: tuple, width: int, height: int
+    ) -> int | None:
+        """The shortest distance of move that leaves sides their room, None when none within reach does."""
+        for centimetres, room in self._moved_rooms(to_image, move, width=width, height=height):
+            if min(room[side] for side in sides) >= self.minimum_room:
+                return centimetres
+
+        return None
+
+    def _most_even(self, to_image: numpy.ndarray, move: str, sides: tuple, width: int, height: int) -> int:
+        """The distance of move that leaves the smaller of sides the most room: the middle between them. 0
+        when no move does better than staying."""
+        best_centimetres, best = 0, None
+        for centimetres, room in self._moved_rooms(to_image, move, width=width, height=height):
+            smaller = min(room[side] for side in sides)
+            if best is None or smaller > best:
+                best_centimetres, best = centimetres, smaller
+
+        return best_centimetres
 
     def _hidden_markers(self, location: MatLocation, width: int, height: int) -> list[str]:
         """The markers not read although the frame holds them, by where they are on the mat."""

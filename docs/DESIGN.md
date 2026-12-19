@@ -610,11 +610,27 @@ the model:
   scaled distances from the mat's apparent size, and its "closer" and "back"
   came out about 1.5 times too far: in a view this oblique the mat's size is a
   poor gauge of distance along the table.
-- **Moves are ranked by the summed shortfall**, the room missing over all
-  sides, then by the smallest room. Ranking by the smallest room alone swung
-  between two moves whenever two sides were short at once, each move fixing
-  one and spoiling the other. Followed from every start on a grid on the
-  model, the advice parks the robot in 2.5 steps on average, 9 at most.
+- **Each move fixes its own sides, the distance first** (since 2026-12-20).
+  Closer and back fix the top and bottom of the frame; left and right fix the
+  sides. The distance comes first because it scales the mat in the frame.
+  Back goes only as far as parks the robot, plus 2 cm for an "about" that
+  falls short, and up to 4 cm more when that also fixes the sides in the
+  same move. Closer and sideways go on to the middle of the room. The first
+  version ranked every move on all four sides, by the summed shortfall and
+  then the smallest room, and kept the distance that left the most room.
+  That stopped the swinging that ranking by the smallest room alone had,
+  each move fixing one side and spoiling another. But a mat further away is
+  smaller, so going back made room everywhere and won too often. Back went
+  on to the middle of the room, about 6 cm behind where pose A was set up:
+  "back 13 cm" where 1 would do, and "back 14 cm" for a robot 5 cm off to
+  the side, which 5 cm sideways fixes. Marco saw "back about 26 cm" at the
+  robot where 2 or 3 seemed enough. Followed from 405 starts on the model,
+  both versions park every time and the robot walks about 14 cm. The new one
+  takes 3.2 instructions on average where the old took 3.0, since a robot
+  off in two directions now gets two moves. It leaves the robot 1.4 cm
+  behind where the pose was set up on average, at most 15 cm, against 8.9
+  and 18 cm before, so the cards are read larger and less table is needed
+  behind the robot.
 - **Two markers are enough** to place the mat: the guide locates it from any
   two, at half size (about 0.08 s a frame on the Jetson). Asking for more
   told a robot that was merely parked off diagonally to uncover a marker that

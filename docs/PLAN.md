@@ -30,7 +30,9 @@ panel alone, and the drafting is ready in 17 s with one focus sweep. While the r
 charged, 1.6 (the stills show the mat from above), 2.1 and 2.2 (the pick interface and the
 static pick order, rated by CubeCobra's draft Elo until 2.3) were done on the PC; 1.6 was
 seen working on the robot's panel the same night. 2.5, the pick on the panel, was built on
-2026-12-20 and waits on a look seen on the robot's panel.
+2026-12-20 and waits on a look seen on the robot's panel. The same day the parking's
+distances were fixed: "back about 26 cm" where a few would do, from back being judged on
+every side of the frame ([DESIGN 4](DESIGN.md#4-physical-setup)); seen with 2.5's look.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
