@@ -1,0 +1,22 @@
+# The parking guidance the robot gives on entering the drafting sub-mode
+# (mtg_cube_draft/runtime/parking.py, PLAN 1.5, DESIGN.md section 4). Not a script config: the
+# Jetson's drafting service reads it, and the tests on the PC.
+
+# Room the mat's printed field needs between itself and every edge of the frame, as a share of
+# the frame's width (left and right) or height (top and bottom), for the parking to be done.
+# Pose A leaves about 0.11 on its tightest sides, left and right, with the robot square in
+# front of the mat. 0.03 keeps the markers clear of the frame's soft edge and leaves the robot,
+# on a pinhole model of pose A, about 4 cm to either side, 6 cm too close, 18 cm too far, or
+# 4 degrees of turn either way before it is told to move.
+minimum_room = 0.03
+
+# How far the field's edges may lean in the picture, in degrees, before a robot that has to
+# move anyway is first told to turn square. At pose A they lean by about as much as the robot
+# is turned (a little less from the camera's tilt, a little more from its pixels being taller
+# than wide); the arm's own small offsets (servos at 91, not 90) lean them by under a degree.
+turn_tolerance_degrees = 3.0
+
+# The frame is shrunk by this before the markers are looked for, as the recogniser shrinks it
+# (card_recogniser.toml): half finds them where the full size can lose them, and in a fraction
+# of the time, which the live view needs.
+processing_scale = 0.5
