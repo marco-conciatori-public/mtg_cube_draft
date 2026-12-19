@@ -919,6 +919,29 @@ Priority order, since 2026-12-13 (Marco):
    6 clips per key instead of 20. Every failed request is also written to
    `data/voice/api_errors.log`, since the console is gone by the time anyone
    asks why a run stopped.
+
+   **As built (2.4):** the clips are copied to the Jetson by hand, with the
+   hash database (the Jetson repo's `docs/jetson_setup.md`), into the
+   submodule's `data/voice/cards`. After a look that picks, the Jetson
+   looks for the pick's clip by oracle id (`runtime/card_clips.py`) and
+   queues it for the speaker once the picture is out. Marco heard it right
+   after the picture. It reads only the WAV, not the recorder's manifest:
+   the recorder writes a clip only once it passed its checks, and a stale
+   one still says the right name. It does check the format. The RDK X3
+   writes whatever it is sent straight to ALSA, so a clip at another rate
+   would play as noise, with no error anywhere. Such a clip is refused,
+   and the log names it. The files are looked up at every pick, so clips
+   copied in during a draft are said from the next pick on.
+
+   The clip goes on the queue the voice's answers use, and the Jetson's
+   main loop sends that queue to the RDK X3 whether the voice is on or
+   off. A second connection was not opened for it: the RDK X3 serves one
+   speaker connection at a time, so with the voice on, the two would wait
+   on each other, and a pick could not talk over an answer. One limit
+   comes with sharing it. The RDK X3 sends speech to the phone or headset
+   app instead of the speaker when the last voice request came from the
+   app (`last_voice_source`), so after such a request the picks would go
+   there too. Not fixed: the drafting does not use the app.
 3. **Point with the arm.** Added last, as theatre. Needs hand-eye calibration
    plus enough accuracy to disambiguate cards ~7cm apart, which a hobby 6-DOF
    arm will fight. If the point is a few cm off, the panel still resolves it.

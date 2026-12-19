@@ -32,7 +32,9 @@ static pick order, rated by CubeCobra's draft Elo until 2.3) were done on the PC
 seen working on the robot's panel the same night. 2.5, the pick on the panel, was built
 after that, and the parking's distances were fixed: "back about 26 cm" where a few would
 do, from back being judged on every side of the frame ([DESIGN 4](DESIGN.md#4-physical-setup)).
-Both were seen working at the robot on 2026-12-20, which closed 2.5.
+Both were seen working at the robot on 2026-12-20, which closed 2.5. The same session
+built and closed 2.4: the pick is said out loud with its card's clip, right after the
+picture, for the 103 cards recorded so far.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -120,10 +122,10 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** **3.1**'s draft state, or **2.4**'s playing of the clips; both can be built
-without the robot. 3.1 matters more: until it, the pick engine gets an empty pool, so the
-colour bonus never applies and every pick is the pack's highest Elo. 1.7's enrollment and
-2.3's ratings are [M]. Entering the sub-mode
+**Next action:** **3.1**'s draft state, which needs no robot to build. Until it, the pick
+engine gets an empty pool, so the colour bonus never applies and every pick is the pack's
+highest Elo. 1.7's enrollment and 2.3's ratings are [M], and so is copying the clips to the
+robot as more are recorded. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
 ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
@@ -975,7 +977,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       `configs/pick_order.csv`'s rating column, which holds Elo until then (2.2).
       `build_pick_order.py` overwrites the table, so once the ratings are
       hand-made, a rotation needs it to keep them rather than start again from Elo.
-- [ ] 2.4 Say the pick out loud over the existing audio bridge (port 65435),
+- [x] 2.4 Say the pick out loud over the existing audio bridge (port 65435),
       from a clip recorded ahead for its card, and nothing when there is none
       yet. **[M]** for recording the clips, a few at a time, in pick-rating
       order (2.3): Gemini TTS's free tier cannot say a draft's picks live
@@ -988,6 +990,14 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       It stops early when the model is overloaded (6 of the last 10 requests),
       and writes every failed request to `data/voice/api_errors.log`.
       Still to do here: copying the clips to the Jetson and playing them.
+      - **Done 2026-12-20, Marco at the robot**: a look that picked Sol Ring
+        said "I pick Sol Ring" right after the picture. The clips are copied
+        by hand into the Jetson's submodule, `data/voice/cards` (the Jetson
+        repo's `docs/jetson_setup.md`); 103 of 540 so far, the rest said as
+        they are recorded and copied. `runtime/card_clips.py` refuses a clip
+        the speaker would play wrong. The clip shares the voice's queue to
+        the RDK X3 (Jetson repo 3205ee3), so it plays whether the voice is
+        on or off ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
 - [x] 2.5 Show the pick in the drafting view (1.6): a thick outline in its own
       colour, and its name in large type in the strip on the right. The
       primary signal ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
