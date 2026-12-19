@@ -867,6 +867,17 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         loses nothing. Done when Marco can park the robot by the panel alone.
         A base turn that centres the mat on its own is the fallback if parking
         by hand proves fiddly; pose A's room should make it unnecessary.
+      - **Mat on screen in 2 to 3 s** (added 2026-12-19, Marco): the parking
+        view is the camera live from the moment it opens, before any focus
+        sweep, so the drafting screen shows the mat 2 to 3 s after entering
+        instead of 15 to 30 s. A re-entry that day took 30 s: the camera's own
+        focus at opening missed the mat, so two sweeps ran, 13 s each.
+      - **One sweep, not two** (added 2026-12-19, Marco): the camera opens at
+        the focus the last sweep found, which the Jetson app keeps across
+        drafts and restarts, so the first frame already sees the mat and only
+        the sweep over it runs. The value is measured, never typed into a
+        config ([DESIGN 4](DESIGN.md#4-physical-setup)). The sweep over the
+        middle of the frame stays for when there is no last focus yet.
 - [ ] 1.6 The drafting view on the touch panel
       ([DESIGN 7](DESIGN.md#7-signalling-the-pick)): the mat seen from above,
       warped with the recogniser's own homography to the screen's full height,
