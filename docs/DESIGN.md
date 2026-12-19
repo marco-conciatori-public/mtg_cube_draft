@@ -871,8 +871,9 @@ Priority order, since 2026-12-13 (Marco):
    In the landscape strip, three lines of the large type hold 280 of the
    cube's 540 names and the middle size 504; the normal size takes the
    rest. The pick shows only while the drafting is ready: once another
-   look is asked for, it is out of date. Until 3.1 tracks the pool, every
-   pick goes by rating alone.
+   look is asked for, it is out of date. Since 3.1 the pack is weighed
+   against the robot's pool, and the strip shows the pack and pick numbers
+   above the pick ([9](#9-draft-state)).
 
    **No pick while a card could not be read.** That card might be the one
    to take, so picking among the rest would be the blind guess ruled out
@@ -1023,6 +1024,40 @@ part of the design from the start, not an afterthought:
 - Infer pack boundaries from card count: pack sizes decrease monotonically
   within a pack, so `count > previous_count` means a new pack started. An
   explicit long-press for "new draft" is the override.
+
+**As built (3.1, `runtime/draft_state.py`).** The count rule came with 3.1
+rather than 3.2, since the pick number and the moment a pick joins the pool
+both follow from it (Marco, 2026-12-20). Each look that sees the whole mat
+is placed by its number of cards, read or not: an unreadable card is still
+in the pack. Against the last pack seen:
+
+- **The same number** is that pack looked at again, after a card was fixed
+  or LOOK tapped twice. Its pick is made again, from the same pool, and
+  replaces the one before, so one pack never gives two cards. A look of it
+  that could not pick leaves the pack with no pick, as the panel says.
+- **Fewer** is the next pick. The last pack's pick joins the pool: the
+  table took that card out for the robot before passing the pack on.
+- **More** is a new round of packs.
+
+So a pick joins the pool only when the next pack is seen. The pick number
+comes from the count, not from counting looks: a round starts at
+`pack_size` (15, `configs/draft_state.toml`), or at a larger pack's own
+count, and each pick has one card fewer. A pack that went by unseen does
+not shift the numbers after it.
+
+**A new draft starts each time the sub-mode is entered** (Marco,
+2026-12-20), until 3.5 keeps the draft on disk and entering can restore
+it. That suits testing, and leaving the sub-mode mid-draft is rare. The
+RDK X3 resending the sub-mode's state on a reconnection does not start
+one, since the Jetson acts only on a change of state. The long-press is
+left for 3.2.
+
+**The count is only as good as the recognition.** A hand over the mat, or
+a card the detector misses, makes a pack look one card smaller: read as
+the next pick, the pick before joins the pool and the robot picks from
+the same pack again; the count coming back then reads as a new pack. This
+is what 3.4's correction path is for, and the pack and pick numbers on the
+panel are how the table notices.
 
 ## 10. Repository layout and integration
 

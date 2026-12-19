@@ -19,7 +19,7 @@ cards or a hand can still be in the way.
 
 ## Status
 
-**Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 to 1.4 the same day: the
+**Current phase:** 3. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 to 1.4 the same day: the
 robot now enters the drafting sub-mode, aims the arm camera at the mat, sets its own focus, and
 names the cards on it when the touch panel's LOOK is tapped. On 2026-12-19 the box went: the
 robot drafts standing on the table at its edge, with a new drafting pose that read 15 of 15
@@ -34,7 +34,8 @@ after that, and the parking's distances were fixed: "back about 26 cm" where a f
 do, from back being judged on every side of the frame ([DESIGN 4](DESIGN.md#4-physical-setup)).
 Both were seen working at the robot on 2026-12-20, which closed 2.5. The same session
 built and closed 2.4: the pick is said out loud with its card's clip, right after the
-picture, for the 103 cards recorded so far.
+picture, for the 103 cards recorded so far. Then, while the robot was off, 2.6's spoken
+half and 3.1's draft state, which brought 3.2's count rule with it.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -122,11 +123,12 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** **3.1**'s draft state, which needs no robot to build. Until it, the pick
-engine gets an empty pool, so the colour bonus never applies and every pick is the pack's
-highest Elo. 1.7's enrollment and 2.3's ratings are [M], and so is copying the clips to the
-robot as more are recorded. When the robot is next on: deploy the Jetson repo's e7f7d46, copy
-the notice once recorded, and hear 2.6's spoken line on a look with a card face down. Entering the sub-mode
+**Next action:** when the robot is next on, deploy the Jetson repo's b693449 (the panel
+service restarted too: its strip changed), copy the notice once recorded, and at the robot:
+a look with a card face down says 2.6's line, and a pack taken down one card at a time shows
+pack 1, pick 1, 2, 3 and picks with the pool (3.1). Without the robot: 3.2's "new draft"
+long-press, or 3.3's singleton constraints. 1.7's enrollment and 2.3's ratings are [M], and
+so is copying the clips to the robot as more are recorded. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
 ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
@@ -1037,8 +1039,18 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 ## Phase 3: draft state machine
 
 - [ ] 3.1 Track pool, pack number, pick number.
+      **Built 2026-12-20, waiting on a draft seen at the robot**:
+      `runtime/draft_state.py` places every whole-mat look by its card
+      count (the same = that pack again, fewer = the next pick, more = a
+      new pack), a pick joins the pool when the next pack is seen, and the
+      pick engine gets that pool and the numbers. The strip shows "Pack 1 ·
+      pick 3" above the pick. A new draft at every entering of the
+      sub-mode (Marco, 2026-12-20). Jetson repo b693449, `robot_link`
+      35b3ff5 ([DESIGN 9](DESIGN.md#9-draft-state)).
 - [ ] 3.2 Pack boundary inference from card count (`count > previous_count`
       means a new pack), plus an explicit long-press for "new draft".
+      **The count rule came with 3.1** (2026-12-20). Left: the long-press;
+      until it, entering the sub-mode starts a new draft.
 - [ ] 3.3 Singleton constraints fed back into recognition: exclude already-drafted
       cards from the candidate set, forbid duplicates within a pack.
 - [ ] 3.4 Correction path: a "that's wrong" input (a touch panel button)
