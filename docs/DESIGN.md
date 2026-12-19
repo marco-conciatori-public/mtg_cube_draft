@@ -953,6 +953,16 @@ does better than the spoken "the card on the left" first planned, which is vague
 on a mat of 15. A robot that asks for help reads as competent; a robot that
 confidently drafts a card that is not there does not.
 
+The spoken line is one of a few fixed **notices** the clip recorder takes
+besides the cards (since 2026-12-20): a `[notices]` table in its config,
+name to sentence, recorded before any card, since every draft can need
+them, into `data/voice/notices` and a section of the manifest of their
+own. One sentence covers one card or several, "I can't read every card.
+Check the ones in red.", so it is one request and not one per count. It is
+said only when the mat is whole in the frame, as the panel's line is: a
+card past the frame's edge is not a card it cannot read, and the parking's
+instructions are the answer then.
+
 ## 8. Pick engine
 
 Behind a small interface, `pick(pack, pool, pack_num, pick_num) -> card`, so the

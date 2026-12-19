@@ -125,7 +125,8 @@ by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 **Next action:** **3.1**'s draft state, which needs no robot to build. Until it, the pick
 engine gets an empty pool, so the colour bonus never applies and every pick is the pack's
 highest Elo. 1.7's enrollment and 2.3's ratings are [M], and so is copying the clips to the
-robot as more are recorded. Entering the sub-mode
+robot as more are recorded. When the robot is next on: deploy the Jetson repo's e7f7d46, copy
+the notice once recorded, and hear 2.6's spoken line on a look with a card face down. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
 ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
@@ -1025,6 +1026,13 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       **Panel half built with 2.5** (2026-12-19): no pick, and the strip says
       "No pick: cannot read the card in red". Left: the spoken line, once
       the clips play (2.4).
+      **Spoken half built 2026-12-20**: the recorder's config has fixed
+      notices besides the cards, recorded first into `data/voice/notices`,
+      and `cannot_read`, "I can't read every card. Check the ones in red.",
+      is said on a look that sees the whole mat but cannot read a card
+      (Jetson repo e7f7d46). Waiting on the next daily recording run (every
+      key's quota was spent that day), the copy to the robot, and a look
+      with a card face down heard at the robot.
 
 ## Phase 3: draft state machine
 
