@@ -24,6 +24,9 @@ robot now enters the drafting sub-mode, aims the arm camera at the mat, sets its
 names the cards on it when the touch panel's LOOK is tapped. On 2026-12-19 the box went: the
 robot drafts standing on the table at its edge, with a new drafting pose that read 15 of 15
 cards in 3.2 s; 1.5 became the parking guidance, and the glare sweep was dropped.
+The same day 1.5 was built and deployed: entering shows the mat live on the panel
+in 1.4 s with one parking instruction at a time, and the drafting is ready in 17 s
+with one focus sweep. It waits on Marco parking the robot by the panel alone.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -44,7 +47,7 @@ it gives the same cards as on the PC, in 8 to 13 s for a full pack of 15, and
 since 1.2 it is deployed there as a submodule of the Jetson repo. Since 1.4 the
 Jetson app drives it in the drafting sub-mode (`card_drafting/` in the Jetson
 repo), after the library's own focus sweep (`runtime/focus_sweep.py`).
-348 tests passing, including a round trip
+373 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -857,7 +860,22 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         was ready 19.8 s after entering; two looks, asked through the RDK X3's
         panel endpoint as LOOK asks, read 15 of 15 in 4.0 and 4.9 s, and the
         panel showed them outlined in green.
-      - **To do:** when the sub-mode is entered, before the focus sweep, the
+      - **Built 2026-12-19, waiting on Marco's parking test:** the guide is
+        `runtime/parking.py` with `configs/parking.toml` (f6e90e1), the
+        `parking` drafting state in `robot_link` (2c08905), and in the Jetson
+        repo the live view, the panel's instruction, LOOK while parking and
+        the kept focus (a0f502f), then no settle when the camera opens at the
+        kept focus (336245c). On the robot, the same day: the mat live on the
+        panel 1.4 s after entering, "Parked well" on the first frame, parked
+        at 2.4 s, one sweep, ready at 17.0 s. Two departures from the wording
+        below, reasons in [DESIGN 4](DESIGN.md#4-physical-setup): the advice
+        is the library's own guide, which predicts each move through the
+        homography and needs only two markers, not `aim_camera.py`'s; and
+        "parked" holds for 1 s of frames (`parking_hold_seconds` in the
+        Jetson repo's `configs/drafting.yaml`). Still to see: Marco parking a
+        robot that starts off by several centimetres and turned, by the panel
+        alone, and LOOK tapped while parking.
+      - **Original to do:** when the sub-mode is entered, before the focus sweep, the
         drafting screen shows the arm camera live with the mat's outline and
         one instruction at a time (left or right, closer or further, turn),
         worked out from the markers as `scripts/aim_camera.py` in the Jetson

@@ -588,6 +588,62 @@ placed it. The once-only calibration is the camera on the arm (PLAN 5.1), not
 the parking. What the parking does need is guidance: PLAN 1.5 puts it on the
 touch panel when the sub-mode is entered.
 
+**The parking guidance as built (1.5, `runtime/parking.py`).** The measure
+is room: the share of the frame between the mat's printed field and each edge
+of the frame. The robot counts as parked when every side has at least
+`minimum_room` (`configs/parking.toml`, 3%), on 1 s of frames in a row in the
+Jetson app, so a robot still being pushed is not taken as parked. Pose A
+parked square leaves 11% at the sides and 22% at the top and bottom, and on a
+pinhole model of it 3% still counts as parked out to 4 cm sideways, 6 cm
+closer, 18 cm further and 4 degrees turned: it tells a robot that cannot be
+framed from one parked anywhere it can, without asking for precision nobody
+can give by hand. Each instruction is one move in the robot's own terms
+("move the robot about 7 cm to its left"), because Marco reads them standing
+behind it. Moving back also offers moving the mat away, since the robot
+stands at the table's edge. Three choices came out of trying simpler ones on
+the model:
+
+- **Moves are predicted, not guessed.** The homography maps the whole table
+  plane, not just the mat, so moving the robot is moving the mat the other
+  way in table millimetres, and the guide projects the field after each
+  candidate move and distance to see the room it would leave. A first version
+  scaled distances from the mat's apparent size, and its "closer" and "back"
+  came out about 1.5 times too far: in a view this oblique the mat's size is a
+  poor gauge of distance along the table.
+- **Moves are ranked by the summed shortfall**, the room missing over all
+  sides, then by the smallest room. Ranking by the smallest room alone swung
+  between two moves whenever two sides were short at once, each move fixing
+  one and spoiling the other. Followed from every start on a grid on the
+  model, the advice parks the robot in 2.5 steps on average, 9 at most.
+- **Two markers are enough** to place the mat: the guide locates it from any
+  two, at half size (about 0.08 s a frame on the Jetson). Asking for more
+  told a robot that was merely parked off diagonally to uncover a marker that
+  was out of the frame, not covered. Only
+  with fewer than two in view does it fall back on where those markers sit,
+  and it names a marker as covered only when the others place it inside the
+  frame.
+
+Tapping LOOK while parking means "go on from here": the parking ends where
+the robot stands and the look follows the focus sweep. The guide is in the
+library's `runtime/`, not in the Jetson repo with `scripts/aim_camera.py`, so
+the PC tests it against that pinhole model and a rendered mat photographed
+through it.
+
+**The camera opens at the last focus measured (1.5).** The Jetson app keeps
+the focus the last sweep over the mat found (`output/drafting_focus.json`
+there) and opens the camera at it. The rule above still holds: the value is
+a measurement, never typed in, and the sweep over the mat still runs at every
+entering; the kept value only saves the camera's own autofocus, which missed
+the mat in about half the opens and then cost a second sweep, over the middle
+of the frame (30 s to ready instead of about 17 s). It also lets the live view
+start at once: the camera's first full size frame at the kept focus, measured
+on the Jetson, already had the exposure of five seconds later and the mat
+found, only a warm cast that fades over about 3 s, so the 2 s of reading
+after the open is kept only for the camera's own autofocus. Measured
+2026-12-19: the mat live on the panel **1.4 s** after entering (it was 15 to
+30 s, the first still coming after the sweep), parked at 2.4 s, ready at
+17.0 s.
+
 **Keep the camera outside the mat's area.** Seen from straight above, the
 camera in pose A sits about 20 cm short of the mat's near edge. While the
 camera and the headlight both stay outside the mat's area, the headlight's
