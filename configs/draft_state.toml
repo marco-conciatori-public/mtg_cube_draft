@@ -1,0 +1,7 @@
+# The draft state (mtg_cube_draft/runtime/draft_state.py, PLAN 3.1, DESIGN.md section 9).
+# Not a script config: the robot's drafting reads it, and the tests on the PC.
+
+# The cards in a full pack, where each round of packs starts: a look at this many cards is pick 1,
+# one card fewer pick 2, and so on. A pack laid out with more cards starts its round at its own
+# count instead, so a larger pack is not a negative pick number.
+pack_size = 15
