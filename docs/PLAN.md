@@ -29,7 +29,8 @@ panel in 1.4 s with one parking instruction at a time, Marco parked the robot by
 panel alone, and the drafting is ready in 17 s with one focus sweep. While the robot
 charged, 1.6 (the stills show the mat from above), 2.1 and 2.2 (the pick interface and the
 static pick order, rated by CubeCobra's draft Elo until 2.3) were done on the PC; 1.6 was
-seen working on the robot's panel the same night.
+seen working on the robot's panel the same night. 2.5, the pick on the panel, was built on
+2026-12-20 and waits on a look seen on the robot's panel.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -117,9 +118,10 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** **2.5**, the pick on the drafting view, which can be built without the
-robot as 1.6 was: until 3.1 tracks the pool, the pick goes by rating alone. 1.7's
-enrollment and 2.3's ratings are [M]. Entering the sub-mode still passes through the
+**Next action:** the look on the robot's panel that closes **2.5** (a deploy and one look,
+no motion). After it, 2.4's playing of the clips and 3.1's draft state can both be built
+without the robot. 1.7's enrollment and 2.3's ratings are [M]. Entering the sub-mode
+still passes through the
 vision sub-mode, with the robot's wheels on the table
 ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
 which is Marco's call.
@@ -986,9 +988,22 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 - [ ] 2.5 Show the pick in the drafting view (1.6): a thick outline in its own
       colour, and its name in large type in the strip on the right. The
       primary signal ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
+      - **Built 2026-12-20, waiting on a look seen on the robot's panel** (the
+        robot was charging): a look that sees the whole mat and reads every
+        card asks `PickOrder` for the pick, with an empty pool until 3.1.
+        The still outlines it thick in cyan (`robot_link.panel.PICK_COLOUR`),
+        and `last_look.pick` names it for the strip, which writes it under
+        LOOK in the largest of three sizes that holds it whole (Jetson repo
+        0c52c5e, `robot_link` 7232ff3). On a 0.7 session photo it picked Sol
+        Ring, the pack's best by Elo. Deviation: no pick while a card could
+        not be read, which brought 2.6's panel half along
+        ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
 - [ ] 2.6 Refuse-to-guess path: instead of picking blind, the unreadable card
       outlined in red and a line on the panel saying so, spoken too once its
       one fixed clip is recorded.
+      **Panel half built with 2.5** (2026-12-20): no pick, and the strip says
+      "No pick: cannot read the card in red". Left: the spoken line, once
+      the clips play (2.4).
 
 ## Phase 3: draft state machine
 

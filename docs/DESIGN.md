@@ -846,6 +846,26 @@ Priority order, since 2026-12-13 (Marco):
    no mat, since there is nothing to warp and the raw view shows what went
    wrong.
 
+   **As built (2.5):** a look that sees the whole mat and reads every card
+   on it asks the pick engine ([8](#8-pick-engine)) for the pick. The
+   Jetson outlines it three times as thick as the others, in cyan, since
+   green, red and amber already mean read, unread and parking. The panel
+   writes its name under LOOK in the same cyan, and colours it in the names
+   list too. The name takes the largest of three sizes that holds it whole.
+   In the landscape strip, three lines of the large type hold 280 of the
+   cube's 540 names and the middle size 504; the normal size takes the
+   rest. The pick shows only while the drafting is ready: once another
+   look is asked for, it is out of date. Until 3.1 tracks the pool, every
+   pick goes by rating alone.
+
+   **No pick while a card could not be read.** That card might be the one
+   to take, so picking among the rest would be the blind guess ruled out
+   below. The strip says "No pick: cannot read the card in red" instead,
+   which is the panel half of PLAN 2.6, built with 2.5 for that reason.
+   There is no pick either when the mat is not whole in the frame. Cards
+   past its edge are not read at all, not even as unreadable, and the
+   parking comes back instead.
+
    The two halves answer different questions. The name says which card; the
    picture says where it is, and whoever takes it out of the pack for the robot
    finds it by position faster than by reading the titles of 15 cards. The
