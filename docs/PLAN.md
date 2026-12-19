@@ -29,8 +29,8 @@ panel in 1.4 s with one parking instruction at a time, Marco parked the robot by
 panel alone, and the drafting is ready in 17 s with one focus sweep. While the robot
 charged, 1.6 (the stills show the mat from above), 2.1 and 2.2 (the pick interface and the
 static pick order, rated by CubeCobra's draft Elo until 2.3) were done on the PC; 1.6 was
-seen working on the robot's panel the same night. 2.5, the pick on the panel, was built on
-2026-12-20 and waits on a look seen on the robot's panel. The same day the parking's
+seen working on the robot's panel the same night. 2.5, the pick on the panel, was built
+after that and waits on a look seen on the robot's panel. The same day the parking's
 distances were fixed: "back about 26 cm" where a few would do, from back being judged on
 every side of the frame ([DESIGN 4](DESIGN.md#4-physical-setup)); seen with 2.5's look.
 
@@ -928,7 +928,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       drafting frames "its capture with the recognised cards outlined": bring
       it in line here, along with who draws the name strip, the Jetson in the
       frame or the panel from the `draft` status.
-      - **Done 2026-12-20, Marco at the robot**: a look showed the mat from
+      - **Done 2026-12-19, Marco at the robot**: a look showed the mat from
         above on the panel, 15 cards read and none unreadable, the picture
         about 0.4 s after the reading; a LOOK with the mat out of view brought
         the parking back, as 1.5's re-parking meant it to. Built the day
@@ -990,7 +990,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 - [ ] 2.5 Show the pick in the drafting view (1.6): a thick outline in its own
       colour, and its name in large type in the strip on the right. The
       primary signal ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
-      - **Built 2026-12-20, waiting on a look seen on the robot's panel** (the
+      - **Built 2026-12-19, waiting on a look seen on the robot's panel** (the
         robot was charging): a look that sees the whole mat and reads every
         card asks `PickOrder` for the pick, with an empty pool until 3.1.
         The still outlines it thick in cyan (`robot_link.panel.PICK_COLOUR`),
@@ -1003,7 +1003,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 - [ ] 2.6 Refuse-to-guess path: instead of picking blind, the unreadable card
       outlined in red and a line on the panel saying so, spoken too once its
       one fixed clip is recorded.
-      **Panel half built with 2.5** (2026-12-20): no pick, and the strip says
+      **Panel half built with 2.5** (2026-12-19): no pick, and the strip says
       "No pick: cannot read the card in red". Left: the spoken line, once
       the clips play (2.4).
 

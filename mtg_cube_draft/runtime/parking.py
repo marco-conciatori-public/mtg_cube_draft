@@ -220,7 +220,7 @@ class ParkingGuide:
         # then by the smallest room, back won whenever the robot was also off sideways: a mat further
         # away is smaller, so moving back makes room everywhere, and the robot was sent 26 cm back
         # where 2 or 3 would have done, ending further back than it needed with smaller cards (Marco,
-        # 2026-12-20). The distance comes first, since it scales the mat in the frame; the sideways
+        # 2026-12-19). The distance comes first, since it scales the mat in the frame; the sideways
         # moves are then judged at the distance the robot will be parked at.
         short = {side for side, value in room.items() if value < self.minimum_room}
         if short & {TOP, BOTTOM} or {LEFT_SIDE, RIGHT_SIDE} <= short:

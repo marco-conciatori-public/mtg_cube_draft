@@ -610,7 +610,7 @@ the model:
   scaled distances from the mat's apparent size, and its "closer" and "back"
   came out about 1.5 times too far: in a view this oblique the mat's size is a
   poor gauge of distance along the table.
-- **Each move fixes its own sides, the distance first** (since 2026-12-20).
+- **Each move fixes its own sides, the distance first** (since 2026-12-19).
   Closer and back fix the top and bottom of the frame; left and right fix the
   sides. The distance comes first because it scales the mat in the frame.
   Back goes only as far as parks the robot, plus 2 cm for an "about" that

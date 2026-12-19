@@ -106,7 +106,7 @@ def test_too_close_it_is_told_back_or_to_move_the_mat(guide, geometry):
 
 @pytest.mark.parametrize('too_close_cm, needed_cm', [(7, 1), (10, 4), (20, 14)])
 def test_back_goes_only_as_far_as_it_needs(guide, geometry, too_close_cm, needed_cm):
-    """Seen at the robot (Marco, 2026-12-20): "back about 26 cm" where 2 or 3 would have done. Back used to go
+    """Seen at the robot (Marco, 2026-12-19): "back about 26 cm" where 2 or 3 would have done. Back used to go
     on to the middle of the room, about 6 cm behind where the pose was set up, where the cards are smaller and
     the table may have ended; now it goes as far as parks the robot, and 2 cm more for an "about" that falls
     short."""
