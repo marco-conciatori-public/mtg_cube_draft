@@ -143,6 +143,9 @@ def parameters(shipped_parameters, tmp_path):
         'env_file': str(tmp_path / 'absent.env'),
         'clip_folder': str(tmp_path / 'clips'),
         'manifest_output': str(tmp_path / 'card_clips.json'),
+        # none here: the notices have tests of their own below
+        'notices': {},
+        'notice_folder': str(tmp_path / 'notices'),
         'api_error_log': str(tmp_path / 'api_errors.log'),
         # The pace is real, and there is no server here to be polite to; _Pacer is tested below.
         'seconds_between_requests': 0.0,
@@ -606,3 +609,63 @@ def test_relative_paths_are_resolved_against_the_project_root(shipped_parameters
 
     assert (root / 'data' / 'voice' / 'cards' / 'oracle-lotus.wav').is_file()
     assert (root / 'data' / 'voice' / 'card_clips.json').is_file()
+
+
+# --- the notices --------------------------------------------------------------------------
+
+CANNOT_READ = "I can't read every card. Check the ones in red."
+
+
+def test_the_notices_are_recorded_first_into_their_own_folder_and_section(parameters, tmp_path):
+    """Every draft can need them, so they come before even the best card."""
+    parameters = {**parameters, 'notices': {'cannot_read': CANNOT_READ}}
+    speaker = FakeSpeaker()
+
+    result = run(parameters, speaker)
+
+    assert speaker.texts == [CANNOT_READ, LOTUS, GIVER, LIFE_DEATH]
+    assert result.done_at_end == 4 and result.recorded[0] == 'notice cannot_read'
+    with wave.open(str(tmp_path / 'notices' / 'cannot_read.wav'), 'rb') as clip:
+        assert (clip.getnchannels(), clip.getsampwidth(), clip.getframerate()) == (1, 2, RATE)
+    written = manifest(parameters)
+    assert written['notices']['cannot_read']['text'] == CANNOT_READ
+    assert 'kind' not in written['notices']['cannot_read']  # the section says it
+    assert set(written['clips']) == {'oracle-lotus', 'oracle-giver', 'oracle-life-death'}
+    assert written['clip_count'] == 3
+    assert not (tmp_path / 'clips' / 'cannot_read.wav').exists()
+
+
+def test_a_notice_is_recorded_again_only_when_its_sentence_changes(parameters):
+    parameters = {**parameters, 'notices': {'cannot_read': CANNOT_READ}}
+    run(parameters, FakeSpeaker())
+
+    again = FakeSpeaker()
+    assert run(parameters, again).stopped_because == 'every card has its clip' and again.texts == []
+
+    changed = FakeSpeaker()
+    result = run({**parameters, 'notices': {'cannot_read': 'Some cards are unreadable.'}}, changed)
+    assert changed.texts == ['Some cards are unreadable.'] and result.stale_at_start == 1
+
+
+def test_a_failed_notice_is_named_and_the_cards_go_on(parameters):
+    parameters = {**parameters, 'notices': {'cannot_read': CANNOT_READ}}
+    speaker = FakeSpeaker({('key-one', CANNOT_READ): [ClipFailed('refused')]})
+
+    result = run(parameters, speaker)
+
+    assert result.failed == {'notice cannot_read': 'refused'}
+    assert result.recorded == ['Black Lotus', 'Giver of Runes', 'Life // Death']
+
+
+@pytest.mark.parametrize('name, text', [('Cannot Read', 'x'), ('../cannot_read', 'x'), ('cannot_read', '  ')])
+def test_a_notice_the_robot_could_not_ask_for_or_that_says_nothing_is_refused(parameters, name, text):
+    with pytest.raises(ValueError, match='notice'):
+        run({**parameters, 'notices': {name: text}}, FakeSpeaker())
+
+
+def test_the_shipped_config_has_the_notice_the_robot_says_in_the_folder_it_reads(shipped_parameters):
+    from mtg_cube_draft.runtime import card_clips
+
+    assert card_clips.CANNOT_READ in shipped_parameters['notices']
+    robot = card_clips.CardClips.from_config(sample_rate=RATE)
+    assert robot.notice_folder == paths.from_root(shipped_parameters['notice_folder'])

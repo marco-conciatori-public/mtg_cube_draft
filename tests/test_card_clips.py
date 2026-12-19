@@ -60,6 +60,17 @@ def test_an_oracle_id_cannot_reach_outside_the_clip_folder(tmp_path):
             clips.pcm(bad)
 
 
+def test_a_notice_gives_its_frames_and_nothing_until_it_is_recorded(tmp_path):
+    clips = CardClips(tmp_path / 'cards', sample_rate=RATE, notice_folder=tmp_path / 'notices')
+    assert clips.notice_pcm(CardClips.CANNOT_READ) is None
+    frames = write_clip(tmp_path / 'notices', CardClips.CANNOT_READ)
+    assert clips.notice_pcm(CardClips.CANNOT_READ) == frames
+    assert clips.pcm(CardClips.CANNOT_READ) is None  # a notice is not a card
+    assert CardClips(tmp_path / 'cards', sample_rate=RATE).notice_pcm(CardClips.CANNOT_READ) is None
+    with pytest.raises(ValueError, match='Not a notice name'):
+        clips.notice_pcm('../cards/x')
+
+
 def test_the_clips_are_counted_as_they_are_on_disk(tmp_path):
     clips = CardClips(tmp_path / 'cards', sample_rate=RATE)
     assert len(clips) == 0

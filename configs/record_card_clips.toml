@@ -101,6 +101,18 @@ clip_folder = "data/voice/cards"
 # loses nothing. A clip is done when its file exists and this records the current text, model
 # and voice for it.
 manifest_output = "data/voice/card_clips.json"
+# The fixed notices below, one WAV each named by its key, recorded before the cards. In their own
+# folder, so the cards' stays one file per card; the robot reads both (configs/card_clips.toml).
+notice_folder = "data/voice/notices"
+
+# --- notices -----------------------------------------------------------------------------
+# What the drafting says besides its picks, recorded before the cards since every draft can need
+# them. The key is what the robot asks for (lower case, digits and _), so only the sentence is
+# free to change; changing it records that notice again, and nothing else.
+#   cannot_read  said instead of a pick while a card could not be read (PLAN 2.6), as the panel
+#                outlines it in red. One sentence for one card or several.
+[notices]
+cannot_read = "I can't read every card. Check the ones in red."
 
 # --- pronunciation -----------------------------------------------------------------------
 # Card name -> what to say instead, for names the TTS model gets wrong. Listen to the clips and

@@ -9,6 +9,11 @@ of 540 is done. Only the file is read, not the recorder's manifest: the recorder
 only once it has passed its checks, and a stale one (recorded with an older sentence or voice) is
 still the right name said aloud until its new one replaces it.
 
+Besides the cards, a few fixed **notices**, recorded by the same script into a folder of their
+own and named by what they are for: :data:`CANNOT_READ`, said when a look cannot pick because a
+card could not be read (PLAN 2.6), so whoever is at the table looks at the panel for the red
+outline.
+
 The robot's speaker plays exactly the frames it is sent (the RDK X3 writes them straight to ALSA),
 so a clip at another rate or format than the speaker's would come out as noise or at the wrong
 pitch, with no error anywhere. Such a clip is refused here instead, where it can be named.
@@ -29,28 +34,40 @@ _PARAMETERS_FILE = 'card_clips.toml'
 _CHANNELS = 1
 _SAMPLE_WIDTH = 2
 
+# The notice said instead of a pick while a card could not be read. Its name is its file's, and
+# the key of its sentence in record_card_clips.toml's [notices].
+CANNOT_READ = 'cannot_read'
+
 
 class ClipUnusable(ValueError):
     """A clip on disk that would not play right on the robot's speaker."""
 
 
 class CardClips:
-    """The recorded clips in one folder, by oracle id, as the speaker takes them."""
+    """The recorded clips, by oracle id, and the notices, by name, as the speaker takes them."""
 
-    def __init__(self, clip_folder: str | Path, sample_rate: int):
+    CANNOT_READ = CANNOT_READ
+
+    def __init__(self, clip_folder: str | Path, sample_rate: int, notice_folder: str | Path | None = None):
         """
         :param clip_folder: the folder of ``<oracle id>.wav`` files.
         :param sample_rate: the speaker's rate, in Hz: the robot's, not the config's, since it is the
             speaker that has to agree.
+        :param notice_folder: the folder of ``<notice name>.wav`` files; None for no notices.
         """
         self.clip_folder = Path(clip_folder)
         self.sample_rate = sample_rate
+        self.notice_folder = Path(notice_folder) if notice_folder is not None else None
 
     @classmethod
     def from_config(cls, sample_rate: int, path: str | Path | None = None) -> 'CardClips':
         parameters = load_parameters(path)
 
-        return cls(clip_folder=_resolve(parameters['clip_folder']), sample_rate=sample_rate)
+        return cls(
+            clip_folder=_resolve(parameters['clip_folder']),
+            sample_rate=sample_rate,
+            notice_folder=_resolve(parameters['notice_folder']),
+        )
 
     def __len__(self) -> int:
         """The clips on disk now."""
@@ -60,18 +77,23 @@ class CardClips:
         return sum(1 for _ in self.clip_folder.glob('*.wav'))
 
     def path(self, oracle_id: str) -> Path:
-        # an oracle id is a UUID; anything with a folder in it would read a file outside the clips
-        if not oracle_id or Path(oracle_id).name != oracle_id:
-            raise ValueError(f'Not an oracle id: "{oracle_id}".')
-
-        return self.clip_folder / f'{oracle_id}.wav'
+        return self.clip_folder / f'{_file_stem(oracle_id, what="an oracle id")}.wav'
 
     def pcm(self, oracle_id: str) -> bytes | None:
         """
         The card's clip as the speaker takes it: the WAV's frames, without its header. None when the
         card has no clip yet. Raises :class:`ClipUnusable` for a clip that would not play right.
         """
-        path = self.path(oracle_id)
+        return self._read(self.path(oracle_id))
+
+    def notice_pcm(self, name: str) -> bytes | None:
+        """The notice ``name`` (such as :data:`CANNOT_READ`) as the speaker takes it, as :meth:`pcm`."""
+        if self.notice_folder is None:
+            return None
+
+        return self._read(self.notice_folder / f'{_file_stem(name, what="a notice name")}.wav')
+
+    def _read(self, path: Path) -> bytes | None:
         if not path.is_file():
             return None
 
@@ -91,6 +113,14 @@ class CardClips:
             raise ClipUnusable(f'{path.name} has no sound in it')
 
         return frames
+
+
+def _file_stem(name: str, what: str) -> str:
+    # an oracle id is a UUID, a notice a word: anything with a folder in it would read a file elsewhere
+    if not name or Path(name).name != name:
+        raise ValueError(f'Not {what}: "{name}".')
+
+    return name
 
 
 def load_parameters(path: str | Path | None = None) -> dict[str, Any]:

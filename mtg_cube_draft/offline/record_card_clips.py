@@ -9,6 +9,12 @@ allows about 20 requests a day per model on the free tier and a draft is 45 pick
 cannot say its picks live. It plays the clip recorded here for the card it picked instead, and
 says nothing when that card has none yet (PLAN 2.4).
 
+**A few fixed notices too**, recorded before the cards, since every draft can need them: the
+config's ``[notices]``, one clip each, named by what it is for, into a folder of their own and a
+section of the manifest of their own. ``cannot_read`` is said instead of a pick while a card
+could not be read (PLAN 2.6). The same rules hold: done when on disk with the current text and
+voice, recorded again when either changes.
+
 **Resumable by construction.** A card is done when its clip is on disk and the manifest says
 that clip speaks the current text in the current voice. Each run asks only for the cards that
 are not done, best Elo first, and writes every clip and the manifest as it goes, so a run
@@ -110,6 +116,13 @@ _LOG_REASON_LENGTH = 300
 _KEY_SHAPED = re.compile(r'AIza[0-9A-Za-z_\-]{10,}|AQ\.[0-9A-Za-z_\-.]{10,}|key=[^&\s]+')
 
 _MANIFEST_VERSION = 1
+# The manifest's sections: the cards' clips by oracle id, and the notices by name. Kept apart in
+# the file; in memory one dict holds both, the notices marked, as oracle ids and notice names
+# never collide (a UUID against a word).
+_CARDS_SECTION = 'clips'
+_NOTICES_SECTION = 'notices'
+_KIND = 'kind'
+_NOTICE = 'notice'
 
 
 class DailyQuotaUsed(Exception):
@@ -142,8 +155,15 @@ class Audio:
 
 @dataclass(frozen=True)
 class ClipRequest:
-    card: cube_list.CubeCard
+    """One clip to record: a card's pick, or one of the fixed notices."""
+
+    # the manifest's key and the file's stem: a card's oracle id, or a notice's name
+    key: str
+    # for people: the card's name, or the notice's
+    name: str
     text: str
+    path: Path
+    notice: bool = False
 
 
 # (api key, text) -> its audio. GeminiSpeaker in a real run; a fake in the tests.
@@ -199,11 +219,11 @@ def record(
     manifest_path = _resolve(parameters['manifest_output'])
     manifest = read_manifest(manifest_path)
 
-    to_do = [request for request in requests if not is_current(manifest, request, parameters, clip_folder)]
+    to_do = [request for request in requests if not is_current(manifest, request, parameters)]
     run = RecordingRun(
         card_count=len(requests),
         to_do_at_start=len(to_do),
-        stale_at_start=sum(1 for request in to_do if request.card.oracle_id in manifest),
+        stale_at_start=sum(1 for request in to_do if request.key in manifest),
     )
 
     if not to_do:
@@ -221,7 +241,7 @@ def record(
                 f'{parameters["api_key_env_prefix"]}2=..., or set them in the environment.'
             )
         if verbose >= _PROGRESS_PRINT_LEVEL:
-            print(f'{len(to_do)} of {len(requests)} card clips to record. Keys in order: {", ".join(keys)}')
+            print(f'{len(to_do)} of {len(requests)} clips to record. Keys in order: {", ".join(keys)}')
 
         window = RequestWindow(
             size=parameters['overload_window'],
@@ -235,7 +255,6 @@ def record(
             speaker=speaker or GeminiSpeaker(parameters),
             manifest=manifest,
             manifest_path=manifest_path,
-            clip_folder=clip_folder,
             parameters=parameters,
             pacer=_Pacer(interval=parameters['seconds_between_requests'], sleep=sleep, clock=clock),
             window=window,
@@ -251,7 +270,7 @@ def record(
             )
             run.error_log = window.log_path
 
-    run.done_at_end = sum(1 for request in requests if is_current(manifest, request, parameters, clip_folder))
+    run.done_at_end = sum(1 for request in requests if is_current(manifest, request, parameters))
     if verbose >= _SUMMARY_PRINT_LEVEL:
         _print_summary(run=run, clip_folder=clip_folder)
 
@@ -262,6 +281,28 @@ def record(
 
 
 def clip_requests(parameters: dict[str, Any]) -> list[ClipRequest]:
+    """The notices, then every cube card with the sentence to say for it, in recording order."""
+    return notice_requests(parameters) + card_requests(parameters)
+
+
+def notice_requests(parameters: dict[str, Any]) -> list[ClipRequest]:
+    """The config's fixed notices, in its order."""
+    folder = _resolve(parameters['notice_folder'])
+    requests = []
+    for name, text in parameters.get('notices', {}).items():
+        # the robot asks for a notice by this name, as a file name
+        if not re.fullmatch(r'[a-z0-9_]+', name):
+            raise ValueError(f'A notice\'s name is its file\'s: lower case, digits and _, got "{name}".')
+        if not str(text).strip():
+            raise ValueError(f'The notice "{name}" says nothing.')
+        requests.append(
+            ClipRequest(key=name, name=f'notice {name}', text=text, path=folder / f'{name}.wav', notice=True)
+        )
+
+    return requests
+
+
+def card_requests(parameters: dict[str, Any]) -> list[ClipRequest]:
     """Every cube card with the sentence to say for it, in recording order."""
     template = parameters['message_template']
     if _NAME_FIELD not in template:
@@ -269,8 +310,17 @@ def clip_requests(parameters: dict[str, Any]) -> list[ClipRequest]:
     overrides = parameters.get('spoken_names', {})
 
     cards = ordered_cards(cards=_read_cube_cards(parameters), parameters=parameters)
+    folder = _resolve(parameters['clip_folder'])
 
-    return [ClipRequest(card=card, text=message_text(card.name, template, overrides)) for card in cards]
+    return [
+        ClipRequest(
+            key=card.oracle_id,
+            name=card.name,
+            text=message_text(card.name, template, overrides),
+            path=clip_path(folder, card),
+        )
+        for card in cards
+    ]
 
 
 def message_text(name: str, template: str, spoken_names: Mapping[str, str]) -> str:
@@ -338,21 +388,25 @@ def _read_cube_cards(parameters: dict[str, Any]) -> list[cube_list.CubeCard]:
 
 
 def read_manifest(path: Path) -> dict[str, dict[str, Any]]:
-    """Oracle id -> the manifest's entry for its clip. Empty before the first run."""
+    """Oracle id or notice name -> the manifest's entry for its clip. Empty before the first run."""
     if not path.is_file():
         return {}
 
-    return dict(json.loads(path.read_text(encoding='utf-8')).get('clips', {}))
+    payload = json.loads(path.read_text(encoding='utf-8'))
+    manifest = dict(payload.get(_CARDS_SECTION, {}))
+    for name, entry in payload.get(_NOTICES_SECTION, {}).items():
+        manifest[name] = {**entry, _KIND: _NOTICE}
+
+    return manifest
 
 
 def is_current(
     manifest: Mapping[str, dict[str, Any]],
     request: ClipRequest,
     parameters: dict[str, Any],
-    clip_folder: Path,
 ) -> bool:
-    """True when this card's clip is on disk and says the current text in the current voice."""
-    entry = manifest.get(request.card.oracle_id)
+    """True when this clip is on disk and says the current text in the current voice."""
+    entry = manifest.get(request.key)
     if entry is None:
         return False
 
@@ -360,7 +414,7 @@ def is_current(
         entry.get('text') == request.text
         and entry.get('model_name') == parameters['model_name']
         and entry.get('voice_name') == parameters['voice_name']
-        and clip_path(clip_folder, request.card).is_file()
+        and request.path.is_file()
     )
 
 
@@ -750,7 +804,6 @@ def _record_clips(
     speaker: Speaker,
     manifest: dict[str, dict[str, Any]],
     manifest_path: Path,
-    clip_folder: Path,
     parameters: dict[str, Any],
     pacer: _Pacer,
     window: RequestWindow,
@@ -801,14 +854,14 @@ def _record_clips(
                     print(f'  {key_name} was rejected ({rejection})')
                 continue
             except ClipFailed as failure:
-                run.failed[request.card.name] = str(failure)
+                run.failed[request.name] = str(failure)
                 # Overloads are the window's to judge, by request. What counts here is the
                 # rest, a refusal or a bad request: one that fails every clip is a config error.
                 if not isinstance(failure, ClipOverloaded):
                     consecutive_failures += 1
-                window.note(f'{request.card.name}: failed, left for the next run ({failure})')
+                window.note(f'{request.name}: failed, left for the next run ({failure})')
                 if verbose >= _PROGRESS_PRINT_LEVEL:
-                    print(f'  {request.card.name}: failed, left for the next run ({failure})')
+                    print(f'  {request.name}: failed, left for the next run ({failure})')
                 break
 
             _save_clip(
@@ -817,14 +870,13 @@ def _record_clips(
                 seconds=seconds,
                 manifest=manifest,
                 manifest_path=manifest_path,
-                clip_folder=clip_folder,
                 parameters=parameters,
             )
-            run.recorded.append(request.card.name)
+            run.recorded.append(request.name)
             consecutive_failures = 0
             if verbose >= _PROGRESS_PRINT_LEVEL:
                 count = f'{len(run.recorded)}/{run.to_do_at_start}'
-                print(f'  {count} {request.card.name} ({seconds:.1f} s, {key_name})')
+                print(f'  {count} {request.name} ({seconds:.1f} s, {key_name})')
             break
 
         if key_position >= len(key_names):
@@ -866,11 +918,10 @@ def _save_clip(
     seconds: float,
     manifest: dict[str, dict[str, Any]],
     manifest_path: Path,
-    clip_folder: Path,
     parameters: dict[str, Any],
 ) -> None:
     """Write the clip, then the manifest that says it is done, each in one step."""
-    path = clip_path(clip_folder, request.card)
+    path = request.path
     path.parent.mkdir(parents=True, exist_ok=True)
     frame_bytes = _CHANNELS * _SAMPLE_WIDTH_BYTES
     pcm = audio.pcm[: len(audio.pcm) - len(audio.pcm) % frame_bytes]
@@ -885,8 +936,8 @@ def _save_clip(
         clip.writeframes(pcm)
     os.replace(partial_path, path)
 
-    manifest[request.card.oracle_id] = {
-        'name': request.card.name,
+    manifest[request.key] = {
+        'name': request.name,
         'text': request.text,
         'model_name': parameters['model_name'],
         'voice_name': parameters['voice_name'],
@@ -894,15 +945,24 @@ def _save_clip(
         'seconds': round(seconds, 2),
         'recorded_at': datetime.now(UTC).isoformat(timespec='seconds'),
     }
+    if request.notice:
+        manifest[request.key][_KIND] = _NOTICE
     write_manifest(path=manifest_path, manifest=manifest, sample_rate=parameters['sample_rate'])
 
 
 def write_manifest(path: Path, manifest: Mapping[str, dict[str, Any]], sample_rate: int) -> None:
+    cards = {key: entry for key, entry in manifest.items() if entry.get(_KIND) != _NOTICE}
+    notices = {
+        key: {field: value for field, value in entry.items() if field != _KIND}
+        for key, entry in manifest.items()
+        if entry.get(_KIND) == _NOTICE
+    }
     payload = {
         'version': _MANIFEST_VERSION,
         'sample_rate': sample_rate,
-        'clip_count': len(manifest),
-        'clips': dict(manifest),
+        'clip_count': len(cards),
+        _CARDS_SECTION: cards,
+        _NOTICES_SECTION: notices,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     partial_path = path.with_name(path.name + '.part')
@@ -912,8 +972,8 @@ def write_manifest(path: Path, manifest: Mapping[str, dict[str, Any]], sample_ra
 
 def _print_summary(run: RecordingRun, clip_folder: Path) -> None:
     print(
-        f'\nCard clips: {run.done_at_end} of {run.card_count} done, {len(run.recorded)} recorded '
-        f'this run, in "{clip_folder}".'
+        f'\nClips (notices and cards): {run.done_at_end} of {run.card_count} done, '
+        f'{len(run.recorded)} recorded this run, the cards in "{clip_folder}".'
     )
     if run.stale_at_start:
         print(

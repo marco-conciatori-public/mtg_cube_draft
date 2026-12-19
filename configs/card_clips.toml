@@ -7,3 +7,8 @@
 # data/. A card with no clip here is shown on the panel and not said. Relative paths are resolved
 # against the project root.
 clip_folder = "data/voice/cards"
+
+# The fixed notices, one WAV each named by what it is for (cannot_read.wav: no pick, since a card
+# could not be read). Written by the same script (its notice_folder, which this has to match) and
+# copied the same way. A notice not recorded yet is not said.
+notice_folder = "data/voice/notices"
