@@ -26,10 +26,10 @@ robot drafts standing on the table at its edge, with a new drafting pose that re
 cards in 3.2 s; 1.5 became the parking guidance, and the glare sweep was dropped.
 The same day 1.5 was built, deployed and done: entering shows the mat live on the
 panel in 1.4 s with one parking instruction at a time, Marco parked the robot by the
-panel alone, and the drafting is ready in 17 s with one focus sweep. 1.6 is built
-(the stills show the mat from above) and waits on a look seen on the robot's panel.
-While the robot charged, 2.1 and 2.2 were done on the PC: the pick interface and the static
-pick order, rated by CubeCobra's draft Elo until 2.3.
+panel alone, and the drafting is ready in 17 s with one focus sweep. While the robot
+charged, 1.6 (the stills show the mat from above), 2.1 and 2.2 (the pick interface and the
+static pick order, rated by CubeCobra's draft Elo until 2.3) were done on the PC; 1.6 was
+seen working on the robot's panel the same night.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -117,11 +117,10 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** the look on the robot's panel that closes **1.6**, once the robot is on
-(a deploy and one look, no motion). 2.5 can be built without the robot, as 1.6 was: until
-3.1 tracks the pool, the pick goes by rating alone. 1.7's enrollment and 2.3's ratings are
-[M]. Entering the sub-mode still passes
-through the vision sub-mode, with the robot's wheels on the table
+**Next action:** **2.5**, the pick on the drafting view, which can be built without the
+robot as 1.6 was: until 3.1 tracks the pool, the pick goes by rating alone. 1.7's
+enrollment and 2.3's ratings are [M]. Entering the sub-mode still passes through the
+vision sub-mode, with the robot's wheels on the table
 ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
 which is Marco's call.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides).
@@ -914,7 +913,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         the sweep over it runs. The value is measured, never typed into a
         config ([DESIGN 4](DESIGN.md#4-physical-setup)). The sweep over the
         middle of the frame stays for when there is no last focus yet.
-- [ ] 1.6 The drafting view on the touch panel
+- [x] 1.6 The drafting view on the touch panel
       ([DESIGN 7](DESIGN.md#7-signalling-the-pick)): the mat seen from above,
       warped with the recogniser's own homography to the screen's full height,
       a thin outline on every card recognised and a red one on any it could not
@@ -925,8 +924,11 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       drafting frames "its capture with the recognised cards outlined": bring
       it in line here, along with who draws the name strip, the Jetson in the
       frame or the panel from the `draft` status.
-      - **Built 2026-12-19, waiting on a look seen on the robot's panel** (the
-        robot was off, charging): the Jetson warps each still to the mat seen
+      - **Done 2026-12-20, Marco at the robot**: a look showed the mat from
+        above on the panel, 15 cards read and none unreadable, the picture
+        about 0.4 s after the reading; a LOOK with the mat out of view brought
+        the parking back, as 1.5's re-parking meant it to. Built the day
+        before while the robot was off, charging: the Jetson warps each still to the mat seen
         from above, 1024 px across the A3 sheet, with its thin outlines
         (Jetson repo 06a7ec9, `top_down` in `card_drafting/draft_service.py`).
         On a 0.7 session photo it put every outline on its card, square-on,
