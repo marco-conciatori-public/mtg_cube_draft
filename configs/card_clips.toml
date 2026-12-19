@@ -1,0 +1,9 @@
+# The spoken card clips (mtg_cube_draft/runtime/card_clips.py, PLAN 2.4, DESIGN.md section 7).
+# Not a script config: the robot's drafting reads it, and the tests on the PC.
+
+# One mono 16 bit WAV per card, named by oracle id. Written by
+# mtg_cube_draft/offline/record_card_clips.py, whose clip_folder this has to match, and copied to
+# the robot as they come (the Jetson repo's docs/jetson_setup.md). Gitignored with the rest of
+# data/. A card with no clip here is shown on the panel and not said. Relative paths are resolved
+# against the project root.
+clip_folder = "data/voice/cards"
