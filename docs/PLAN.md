@@ -931,8 +931,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         picture comes from the Jetson (`robot_link` 3d6d9e7 says so); the
         names list follows the picture's rows, now worked out in mat
         millimetres. The parking stays the raw camera view, and a look that
-        finds no mat shows the raw capture. The pick's name and its thick
-        outline wait for 2.5, the strip for 2.5 too.
+        finds no mat shows the raw capture. The pick's name in the strip and
+        its thick outline on the picture wait for 2.5.
 - [ ] 1.7 **Enrollment mode.** Scan the physical cube in batches of 30 to 40 and
       report only the unmatched cards. Hand-label those and append them to the
       database. See [DESIGN.md 3.1](DESIGN.md#31-enrollment-pass). This is the
