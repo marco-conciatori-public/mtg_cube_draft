@@ -191,6 +191,42 @@ def parse_json(
     return [_card_from_json_entry(entry) for entry in entries]
 
 
+def export_details(text: str) -> dict[str, dict[str, Any]]:
+    """
+    Oracle id -> the Scryfall record CubeCobra caches with each card of a JSON export, every board.
+
+    For what a :class:`CubeCard` does not keep and only this export has, CubeCobra's draft Elo, and
+    the colour identity: the clips are recorded in Elo order, and the pick order is built from both.
+    """
+    payload = json.loads(text)
+    boards = payload.get('cards', []) if isinstance(payload, dict) else payload
+    # Newer exports split the cards by board; older ones were a single list.
+    entry_lists = (
+        [value for value in boards.values() if isinstance(value, list)]
+        if isinstance(boards, dict)
+        else [boards]
+    )
+
+    found: dict[str, dict[str, Any]] = {}
+    for entries in entry_lists:
+        for entry in entries:
+            details = entry.get('details') if isinstance(entry, dict) else None
+            if isinstance(details, dict) and details.get('oracle_id'):
+                found.setdefault(details['oracle_id'], details)
+
+    return found
+
+
+def draft_elo(details: dict[str, Any]) -> float | None:
+    """CubeCobra's draft Elo from a card's details, or None when it has none."""
+    elo = details.get('elo')
+    # bool is an int, and True is not a rating.
+    if isinstance(elo, int | float) and not isinstance(elo, bool):
+        return float(elo)
+
+    return None
+
+
 def parse_csv(text: str, include_maybeboard: bool = False) -> list[CubeCard]:
     """Parse a CubeCobra CSV export. Columns are matched by name, so column order is free."""
     reader = csv.DictReader(io.StringIO(text))

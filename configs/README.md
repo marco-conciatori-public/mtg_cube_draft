@@ -22,6 +22,10 @@ recogniser and later by the robot, so that what the PC scores is what the robot 
 those scripts names it in its own config as `recogniser_config`. Tuning recognition (task
 0.10) means editing this file and rerunning `score_photos.py`.
 
+`parking.toml`, `focus_sweep.toml` and `pick_engine.toml` are the same kind: parameters of a
+`runtime/` module (the parking guidance, the focus sweep, the pick engine) that the robot
+reads, with no script of their own.
+
 ## Generated artifacts
 
 `mat_geometry.toml` is not a script config and is **not edited by hand**. It is written by
@@ -30,3 +34,10 @@ sit, in millimetres. It lives here rather than under the gitignored `data/` beca
 detector depends on it and it has to be committed: it is the contract that stops the mat and
 the detector disagreeing. Regenerate it by running the mat generator, and reprint the mat
 whenever it changes.
+
+`pick_order.csv` is the table the pick engine drafts by: one row per cube card with its name,
+colour identity, rating and oracle id, best first. `mtg_cube_draft/offline/build_pick_order.py`
+writes it from the cube list and CubeCobra's draft Elo, and overwrites it on every run. It is
+committed for the same reason as the mat geometry, the robot reads it, and for one more: once
+the ratings are this cube's own (task 2.3), they are not regenerable. The engine finds cards by
+the oracle id column; the name is for people.

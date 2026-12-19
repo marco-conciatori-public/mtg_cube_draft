@@ -236,3 +236,40 @@ def test_unset_identifier_fields_are_left_out_of_the_written_form():
     dictionaries = cube_list.as_dictionaries([cube_list.CubeCard(name='Black Lotus', oracle_id='x')])
 
     assert dictionaries == [{'name': 'Black Lotus', 'oracle_id': 'x'}]
+
+
+# --- what only the JSON export has ---------------------------------------------------------
+
+
+def test_the_export_details_are_found_by_oracle_id_on_every_board():
+    text = json.dumps(
+        {
+            'cards': {
+                'mainboard': [
+                    {'details': {'oracle_id': 'lotus', 'elo': 2410.4}},
+                    {'details': {'name': 'no id'}},
+                ],
+                'maybeboard': [
+                    {'details': {'oracle_id': 'lotus', 'elo': 1.0}},
+                    {'details': {'oracle_id': 'jace'}},
+                ],
+            }
+        }
+    )
+
+    details = cube_list.export_details(text)
+
+    assert sorted(details) == ['jace', 'lotus']
+    # the mainboard comes first and is kept
+    assert details['lotus']['elo'] == 2410.4
+
+
+def test_an_older_flat_export_has_details_too():
+    text = json.dumps({'cards': [{'details': {'oracle_id': 'lotus', 'elo': 2410}}]})
+
+    assert cube_list.draft_elo(cube_list.export_details(text)['lotus']) == 2410.0
+
+
+@pytest.mark.parametrize('elo', [None, True, '1500'])
+def test_a_card_without_a_numeric_elo_has_none(elo):
+    assert cube_list.draft_elo({'oracle_id': 'x', 'elo': elo}) is None

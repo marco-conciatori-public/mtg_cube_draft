@@ -1,0 +1,21 @@
+# The pick order the robot drafts by, written by mtg_cube_draft/offline/build_pick_order.py.
+#
+# The script has no command line interface: run it from the IDE with no arguments and it takes
+# everything from here. Rerun it whenever the cube list is refreshed, with the hash database.
+
+verbose = 1
+
+# --- input -------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory.
+#
+# The cube list (ingest_cube_list.py): which cards get a row, the same cards the hash database
+# holds, so every card the robot can read has a rating.
+cards_input = "data/cube/cube_cards.json"
+# The CubeCobra export (fetch_cube_list.py): each card's draft Elo, the rating until task 2.3
+# makes this cube's own, and its colour identity.
+cube_export = "data/cube/modovintage.json"
+
+# --- output ------------------------------------------------------------------------------
+# Committed, and read by the robot through configs/pick_engine.toml. Overwritten on every run;
+# git keeps the previous one.
+output = "configs/pick_order.csv"

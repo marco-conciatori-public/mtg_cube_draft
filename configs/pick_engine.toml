@@ -1,0 +1,19 @@
+# The static pick-order engine (mtg_cube_draft/runtime/pick_engine.py, PLAN 2.2, DESIGN.md
+# section 8). Not a script config: the robot's drafting reads it, and the tests on the PC.
+
+# The pick order: one row per card with its name, colour identity, rating and oracle id. Written
+# by mtg_cube_draft/offline/build_pick_order.py and committed, so the robot gets it with the code.
+# Relative paths are resolved against the project root.
+pick_order = "configs/pick_order.csv"
+
+# The most a card gains for fitting the colours already drafted, as a share of the pick order's
+# rating range (lowest card 0, highest 1). 0.1 of CubeCobra's Elo range is about 130 Elo: a robot
+# settled in its colours takes a card in them over a better one outside them, but not over a much
+# better one. 0 drafts by rating alone.
+colour_bonus = 0.1
+
+# Coloured cards drafted before the bonus counts in full. Below that it counts in proportion, so
+# the first picks go by rating alone and the robot settles into colours as the pool grows, as a
+# person stays open early in pack 1. With 463 of the cube's 540 cards coloured, 10 come at about
+# pick 12 of the first pack.
+commitment_cards = 10

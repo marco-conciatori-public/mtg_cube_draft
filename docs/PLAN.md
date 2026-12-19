@@ -28,6 +28,8 @@ The same day 1.5 was built, deployed and done: entering shows the mat live on th
 panel in 1.4 s with one parking instruction at a time, Marco parked the robot by the
 panel alone, and the drafting is ready in 17 s with one focus sweep. 1.6 is built
 (the stills show the mat from above) and waits on a look seen on the robot's panel.
+While the robot charged, 2.1 and 2.2 were done on the PC: the pick interface and the static
+pick order, rated by CubeCobra's draft Elo until 2.3.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -48,7 +50,7 @@ it gives the same cards as on the PC, in 8 to 13 s for a full pack of 15, and
 since 1.2 it is deployed there as a submodule of the Jetson repo. Since 1.4 the
 Jetson app drives it in the drafting sub-mode (`card_drafting/` in the Jetson
 repo), after the library's own focus sweep (`runtime/focus_sweep.py`).
-373 tests passing, including a round trip
+428 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -115,9 +117,11 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** **task 1.5**, the parking guidance on the touch panel. Pose A is confirmed
-in the sub-mode itself. Entering it still passes through the vision sub-mode, now with the
-robot's wheels on the table
+**Next action:** the look on the robot's panel that closes **1.6**, once the robot is on
+(a deploy and one look, no motion). 2.5 can be built without the robot, as 1.6 was: until
+3.1 tracks the pool, the pick goes by rating alone. 1.7's enrollment and 2.3's ratings are
+[M]. Entering the sub-mode still passes
+through the vision sub-mode, with the robot's wheels on the table
 ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
 which is Marco's call.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides).
@@ -946,10 +950,24 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 
 ## Phase 2: picking
 
-- [ ] 2.1 `pick(pack, pool, pack_num, pick_num) -> card` interface.
-- [ ] 2.2 Static pick-order engine: `card_name -> rating` CSV, highest rating in
+- [x] 2.1 `pick(pack, pool, pack_num, pick_num) -> card` interface.
+      **Done 2026-12-19**: `PickEngine` in `runtime/pick_engine.py`. Cards are
+      **oracle ids**, not names, in and out: the recogniser names the cube's 20
+      double-faced cards differently from the cube list
+      ([DESIGN 8](DESIGN.md#8-pick-engine)).
+- [x] 2.2 Static pick-order engine: `card_name -> rating` CSV, highest rating in
       pack, plus a small colour-commitment bonus from the pool.
-- [ ] 2.3 [M] Produce the pick-order ratings for the cube.
+      **Done 2026-12-19**: `PickOrder`, parameters in `configs/pick_engine.toml`.
+      The CSV is `configs/pick_order.csv`, committed, with the colour identity
+      and the oracle id beside each name and rating; `offline/build_pick_order.py`
+      writes it from the cube list and CubeCobra's draft Elo. The bonus is up to
+      0.1 of the rating range, scaled by how many coloured cards are drafted (full
+      at 10); in simulated drafts it takes the share of picks in the robot's two
+      main colours from 46% to 59% ([DESIGN 8](DESIGN.md#8-pick-engine)).
+- [ ] 2.3 [M] Produce the pick-order ratings for the cube. Into
+      `configs/pick_order.csv`'s rating column, which holds Elo until then (2.2).
+      `build_pick_order.py` overwrites the table, so once the ratings are
+      hand-made, a rotation needs it to keep them rather than start again from Elo.
 - [ ] 2.4 Say the pick out loud over the existing audio bridge (port 65435),
       from a clip recorded ahead for its card, and nothing when there is none
       yet. **[M]** for recording the clips, a few at a time, in pick-rating

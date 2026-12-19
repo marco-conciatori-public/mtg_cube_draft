@@ -308,28 +308,10 @@ def ordered_cards(cards: list[cube_list.CubeCard], parameters: dict[str, Any]) -
 
 def elo_ratings(export_path: Path) -> dict[str, float]:
     """Oracle id -> CubeCobra draft Elo, from a CubeCobra cube JSON export."""
-    payload = json.loads(export_path.read_text(encoding='utf-8'))
-    boards = payload.get('cards', [])
-    # Newer exports split the cards by board; older ones were a single list.
-    entry_lists = (
-        [value for value in boards.values() if isinstance(value, list)]
-        if isinstance(boards, dict)
-        else [boards]
-    )
+    details = cube_list.export_details(export_path.read_text(encoding='utf-8'))
+    elos = {oracle_id: cube_list.draft_elo(card) for oracle_id, card in details.items()}
 
-    ratings: dict[str, float] = {}
-    for entries in entry_lists:
-        for entry in entries:
-            details = entry.get('details') if isinstance(entry, dict) else None
-            if not isinstance(details, dict):
-                continue
-            oracle_id = details.get('oracle_id')
-            elo = details.get('elo')
-            # bool is an int, and True is not a rating.
-            if oracle_id and isinstance(elo, int | float) and not isinstance(elo, bool):
-                ratings[oracle_id] = float(elo)
-
-    return ratings
+    return {oracle_id: elo for oracle_id, elo in elos.items() if elo is not None}
 
 
 def _read_cube_cards(parameters: dict[str, Any]) -> list[cube_list.CubeCard]:

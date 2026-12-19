@@ -911,6 +911,36 @@ implementation is swappable in one place.
   `RyanSaxe/MagicDraftBot`, `madrury/mtg-draftbot`.
 - **Not useful here:** 17Lands data, which covers retail limited, not cube.
 
+**As built (2.1, 2.2):** `runtime/pick_engine.py`, the interface as `PickEngine` and the
+static list as `PickOrder`, with its parameters in `configs/pick_engine.toml`.
+
+- **Cards are oracle ids, not names**, in and out of `pick`. The oracle id is what the
+  recogniser reports with each card and what the hash database and the clips are keyed on.
+  Names would have broken on the cube's 20 double-faced cards, which the recogniser names
+  "Brazen Borrower // Petty Theft" and the cube list "Brazen Borrower".
+- **The table is `configs/pick_order.csv`**, one row per cube card: name, colour identity,
+  rating, oracle id, best first. It is committed because the robot reads it, and because ratings
+  made by hand (2.3) are not regenerable. `offline/build_pick_order.py` writes it from the cube
+  list, the same list the hash database is built from, with CubeCobra's draft Elo as the
+  rating until 2.3. The name column is only for people; the engine reads the oracle id.
+- **The colour bonus.** A card's *fit* is 1 if it is colourless. Otherwise it is the pool's
+  count of the card's least-drafted colour over the count of its most-drafted colour, so a gold
+  card needs both of its colours. The *commitment* is the number of coloured cards drafted over
+  10, capped at 1. A card scores its rating, rescaled so that the table runs from 0 to 1, plus
+  0.1 × commitment × fit. Rescaling keeps the bonus a share of the range on any rating scale;
+  on Elo it is about 130 points. Colours are the colour identity rather than the cost's
+  colours, because the identity holds what a deck needs to play the card: a dual land's colours,
+  a back face's, a flashback's. The cube's own colour field was passed over because it lists
+  the three Emeritus cards as colourless.
+- **Pack and pick number are unused.** How committed the robot is follows from what it has
+  drafted, and the pool already says that. A card missing from the table comes after every
+  card in it. Both are built from one cube list, so a missing card means a stale table.
+- **The bonus stays small, as planned.** In 40 simulated drafts of the real cube, with the
+  other seven seats picking by Elo with noise, the robot's 45 picks fit its two main colours
+  (colourless included) 46% of the time with no bonus, 59% at 0.1 and 69% at 0.2. 59% is about
+  26 cards, about the 23 a deck plays besides its basic lands, and the robot still takes a much
+  better card outside its colours. 2.3 can retune it.
+
 ## 9. Draft state
 
 The robot tracks pool, pack number and pick number. A single misrecognition
