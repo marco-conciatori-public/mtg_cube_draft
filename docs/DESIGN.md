@@ -367,9 +367,12 @@ photographs, where glare, angle and focus have yet to be paid for.
 
 ## 4. Physical setup
 
-- **Robot on the draft table**, or on a box on the table if the on-table view
-  angle turns out too shallow. Aim for **45 degrees or steeper** from
-  horizontal; shallow angles make cards visually overlap and squash the art.
+- **Robot on the draft table itself, at its edge, no box** (2026-12-19, see
+  the end of this section). A box was the plan if the on-table view angle
+  turned out too shallow, and the 0.7 session and 1.4 were run on one; on the
+  table the camera looks down at 46 degrees, which reads a full pack. Aim for
+  about **45 degrees or steeper** from horizontal; shallow angles squash the
+  art.
 - **Drive motors disabled while drafting.** A wheeled robot sitting on a table
   next to a few hundred euro of cardboard is a bad combination with a stray
   joystick input. It comes with entering the drafting sub-mode, see
@@ -468,7 +471,10 @@ allowed.) Precision is not what recognition needs anyway: the hash sees a card
 art box of about 200px reduced to 16x16, and 0.6 measured a blur at 0 to 4 bits
 against a 46-bit worst-case separation. What would hurt is a frame caught while
 the lens is still moving, which belongs to capture (task 1.5): wait until the
-sharpness over the mat stops changing before a frame counts. If 0.9 still shows
+sharpness over the mat stops changing before a frame counts. (Since the glare
+sweep was dropped, 2026-12-19, nothing moves between looks, and the focus sweep
+already waits for two frames to agree, so this wait has nothing left to cover.)
+If 0.9 still shows
 soft frames, most likely the dim ones where phase detection struggles, the next
 step is an automatic focus sweep that the robot runs itself on entering drafting
 mode, never a number typed into a config.
@@ -512,9 +518,91 @@ the value of the 0.7 photographs.
 Combining a near-focus and a far-focus photograph was also considered, and is
 not needed: at this framing one focus value covers the whole mat. If a parking
 ever leaves part of the mat outside the depth of field, the version that fits
-this pipeline is the one the glare sweep in [6](#6-glare-handling) already uses:
-capture at two or three focus values and keep each card's best match, rather
-than blending images whose scale shifts slightly with focus.
+this pipeline is the merge the glare sweep in [6](#6-glare-handling) was
+designed with: capture at two or three focus values and keep each card's best
+match, rather than blending images whose scale shifts slightly with focus.
+
+**No box, decided 2026-12-19** (Marco, after a test at the robot). The
+question started as two worries about 1.5: the arm, reaching forward and down
+from the box, had little freedom left to move, and the robot is parked a
+little differently every time. Measuring the camera answered both. Its pose
+over the mat comes from the four markers (`cv2.solvePnP`), and composing it
+with the arm's forward kinematics (the link lengths in the RDK X3 repo's
+`urdf/arm.urdf`) places the mat relative to the arm's base. On the box, in
+the 0.7 photographs, the camera sat **35 cm above the mat, 11 cm short of its
+near edge, looking 55 degrees below horizontal**. The arm's joint angles give
+53.5 degrees for its last link, so the camera looks along it. (PLAN 0.7 had
+called that view "near top-down"; it is oblique.)
+
+**What is scarce is room in the frame, not resolution.** 0.10 found a quarter
+of the resolution reading as many cards as the whole of it, so the camera's
+distance from the mat costs nothing recognition needs. The room around the mat
+in the frame is what decides how carefully the robot has to be parked, and on
+the box there was little: 3.4 degrees at the tightest corner. Parking the robot
+2 cm to one side would have lost a marker. Moving the camera closer was not the
+way to gain anything either, since at that framing the mat already filled the
+frame from top to bottom.
+
+**The box would have been a random object every time** (Marco), so its height,
+and with it the arm pose that frames the mat, would change at every draft. The
+table is the one fixed reference: standing on it, the arm's base is always
+16 cm above the mat, so one stored pose fits every table and only the parking
+varies. Three poses were tried on the robot, the robot at the table's edge,
+centred on the mat, with a full pack of 15 cards:
+
+| Pose (servos 1 to 4) | Cards read | Look | Camera height, tilt | Room | Parked off and still framed: sideways / closer / further, turned |
+|---|---|---|---|---|---|
+| Marco's, `[91, 104, 0, 32]` | 15 of 15 | 12.3 s, 8.3 s | 31 cm, 44.5 deg | 7.3 deg | 7 and 6 / 11 / 17 cm, 8 and 7 deg |
+| **A, `[91, 70, 64, 0]`** | 15 of 15 | 3.2 s | 34 cm, 46 deg | 8.1 deg | 8 and 6 / 8 / 21 cm, 10 and 7 deg |
+| B, `[91, 52, 80, 0]` | 15 of 15 | 3.2 s | 32 cm, 49 deg | 5.7 deg | 7 and 4 / 8 / 11 cm, 8 and 5 deg |
+
+**A is the drafting pose** (`configs/draft_mode.yaml` in the RDK X3 repo, with
+the wrist rotation at 91): the most room, the mat centred in the frame where
+Marco's pose left the bottom third of it to the table, a slightly steeper
+view, and looks three to four times faster (one run each from A and B against
+two from Marco's pose, so worth seeing again in use). Why the flatter
+view is slower is not confirmed; the likely reason is that its rows sit closer
+together in the picture, so more neighbouring sleeves merge into one blob for
+the explain-away step of [2](#2-recognition-approach) to separate. The far
+edge reads at 1.6 px/mm at the recogniser's half size, against the 1.1 it needs.
+
+**The arm cannot frame the mat much better than that.** In every good pose the
+elbow or the wrist is at its stop (A has the wrist at 0), and since the wrist
+bends at most 90 degrees below the forearm, the camera's tilt is 90 degrees
+minus the forearm's rise: a steeper view needs a lower camera. A search over
+every pose that keeps the arm clear of the table and of the robot's body
+(behind the base only above the shoulder), on the model above, found nothing
+much better; the model predicted A and B within about 1 degree and 1 cm, only
+overestimating the room by 1 to 1.5 degrees.
+
+**Parking off is not a problem as long as the mat stays in the frame.** Every
+frame finds the mat afresh, and entering the sub-mode measures the focus
+afresh, so a robot parked a few centimetres off reads exactly as well. Marco
+proposed a script that moves the arm until the camera sees what it saw last
+time. Two things argue against it: the arm cannot undo a base offset (of its
+five joints only the base turn moves the camera sideways, and it turns the view
+with it), and nothing needs the old view back. Pointing in phase 5 included:
+the mat's position relative to the arm's base is the joint angles plus the
+markers in the frame, worked out at every look, which is how this analysis
+placed it. The once-only calibration is the camera on the arm (PLAN 5.1), not
+the parking. What the parking does need is guidance: PLAN 1.5 puts it on the
+touch panel when the sub-mode is entered.
+
+**Keep the camera outside the mat's area.** Seen from straight above, the
+camera in pose A sits about 20 cm short of the mat's near edge. While the
+camera and the headlight both stay outside the mat's area, the headlight's
+mirror reflection cannot land on a flat card, since seen from above it falls
+on the line between the two of them. That is the likely reason the headlight never threw a hotspot in the
+0.7 photographs, and a reason against a camera brought out over the mat.
+
+**The frame's pixels look taller than they are wide.** The photographs fit a
+pinhole camera only with pixels about 4/3 taller than wide (focal lengths 1951
+and 2570 px), or with the lens's centre at the very top of the frame, and only
+the first agrees with the arm's joint angles. So the 2592x1944 mode is most
+likely a 16:9 view stretched to 4:3, which is not what the capture config
+assumed when it chose that size to keep the sensor's whole field of view.
+Recognition does not care (the homography absorbs it); the open question is in
+[13](#13-open-questions).
 
 ### 4.1 The printed mat and its geometry artifact
 
@@ -588,9 +676,26 @@ rejected rather than mis-hashed.
 
 Worth confirming which line the sleeves are: Dragon Shield **Matte** (the common
 cube choice) makes glare largely a non-issue; **Classic** is glossy and will
-lean on the sweep below.
+lean on where the lamps are, since there is no glare sweep
+([6](#6-glare-handling)).
 
 ## 6. Glare handling
+
+**Dropped 2026-12-19: no multi-pose sweep** (Marco). This arm cannot move the
+camera far enough. A lamp's reflection moves only when the camera moves to
+another spot, never when it only turns, and then by just part of the camera's
+travel: by the camera's shift times the lamp's height over the two heights
+added, so about half for a desk lamp at the camera's height. From the drafting
+pose ([4](#4-physical-setup)) the base can turn only a few degrees either way
+before a marker leaves the frame, about 2 cm of camera travel (1 to 3 cm from
+the box), which moves a reflection by 1 to 2 cm, against a card 6.3 cm wide.
+So the sweep could not have cleared a washed-out card. What handles glare
+instead: lamps kept off the side of the mat, the headlight on (below), and the
+refuse-to-guess path (PLAN 2.6), which outlines an unreadable card in red so
+that a person can move the lamp or the card and look again. If the enrollment
+pass (PLAN 1.7) shows that glare costs real cards, the one arm move that could
+get around it is a close-up over that card, the mechanism of PLAN 1.8. Without
+the sweep the arm does not move between looks at all. The design as it stood:
 
 **Adaptive multi-pose sweep.** Shoot the centre pose first and match everything
 possible. Only move the arm left and right for additional angles **if some cards
@@ -605,7 +710,9 @@ scene with the headlight on: the glare comes from the lamp, so another pose of
 the camera is what could get around it, and the photographs, all from one pose,
 cannot test that. Since the sweep only runs when a card is left unresolved, it
 costs nothing when the light is good, so it stays as designed and 1.5 tries it
-on the robot. Keeping lamps off the side of the mat is the cheaper fix.
+on the robot. Keeping lamps off the side of the mat is the cheaper fix. (1.5
+never tried it: the arm's reach, measured first, ruled it out, as the top of
+this section says.)
 
 **Best-of per card, not per frame.** Each card independently keeps its best
 match across poses, since the specular hotspot sits on different cards in each
@@ -744,7 +851,7 @@ Three pieces, mirroring the existing `robot_link` pattern:
 | Where | What |
 |---|---|
 | **This repo** (`mtg_cube_draft`) | Database builder, card detection and matching, draft state machine, pick engine. Pure Python plus OpenCV, no robot imports, own tests and sample images. |
-| **Jetson repo** (`voice_robot_interaction`) | Thin adapter: own the arm camera while drafting, drive the pose sweep, call the library, show the overlay and the trigger on the touch panel, send the result over the link. |
+| **Jetson repo** (`voice_robot_interaction`) | Thin adapter: own the arm camera while drafting, call the library, show the overlay and the trigger on the touch panel, send the result over the link. |
 | **Robot repo** (`yahboom_rdk_x3_robot`) | The drafting sub-mode of the autonomous mode ([10.3](#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)), motors off while in it, TTS playback, later arm pointing. |
 
 Consumed as a **git submodule**, same as `robot_link`, for consistency with the
@@ -826,10 +933,13 @@ complexity spent on a case that does not happen. Concretely:
   is left). The pose is the robot's, five servo angles in the RDK X3 repo's
   `configs/draft_mode.yaml`, recorded once by aiming the arm with the
   controller; the robot is parked at the mat to fit it, so it is not
-  calibration per setup in the sense of [4](#4-physical-setup). It moves
+  calibration per setup in the sense of [4](#4-physical-setup). Since
+  2026-12-19 it is the pose for the robot standing on the table at its edge,
+  with no box, and the touch panel guides the parking (PLAN 1.5). It moves
   before the Jetson is told, so the arm has arrived by the time the camera
-  has opened and settled. It is also the glare sweep's centre pose
-  ([6](#6-glare-handling)).
+  has opened and settled. No other pose follows it: the glare sweep was
+  dropped ([6](#6-glare-handling)), so the arm stays put until the sub-mode
+  is left.
 
 **Its sibling is the vision tracking** (Marco, 2026-12-13). On the RDK X3 the
 autonomous mode becomes two sub-modes, vision and drafting, the way the
@@ -849,7 +959,10 @@ user-controlled mode, "next mode" lands on vision, and "next sub-mode" on
 drafting. **That is a known risk:** for the moments it is in vision, the
 tracking can drive the wheels toward a target it sees, with the cards and the
 mat in front of the robot. The robot usually sits on its base with the wheels
-free, which is why it was accepted. If it ever bites, the order is set where
+free, which is why it was accepted. In a real draft it does not: since
+2026-12-19 it stands on the table at its edge, with no box
+([4](#4-physical-setup)), so that moment in vision has its wheels on the table
+next to the drop. If it ever bites, the order is set where
 the RDK X3 registers the sub-modes (`add_sub_mode`, whose `first=True` the
 vision sub-mode gets in `main_thread.py`).
 
@@ -881,9 +994,10 @@ spell out:
   the `pack_recognized` and `pick_made` messages first planned in
   [10](#10-repository-layout-and-integration) were not made: nothing on the RDK
   X3 would read them.
-- **The Jetson asks the RDK X3 for nothing yet.** The arm poses of the glare
-  sweep (1.5) and the pointing ([7](#7-signalling-the-pick)) are the first
-  things that will, and their messages come with them.
+- **The Jetson asks the RDK X3 for nothing yet.** The pointing
+  ([7](#7-signalling-the-pick)) is the first thing that will, or the close-up
+  of PLAN 1.8 if it is ever needed, and their messages come with them. The
+  glare sweep would have been first, and was dropped ([6](#6-glare-handling)).
 
 ## 11. Tooling and Python versions
 
@@ -1013,8 +1127,16 @@ What stands:
   captures at 2592x1944** and recognition shrinks it: a native lower mode bins
   and compresses differently and was never tested, and a close-up for OCR
   ([1.8 in PLAN](PLAN.md)) wants the full frame.
-- Dragon Shield **Matte** or **Classic**? Decides how much the glare sweep
-  matters.
+- Dragon Shield **Matte** or **Classic**? Decides how much glare matters, now
+  that there is no glare sweep to fall back on ([6](#6-glare-handling)).
+- **Is the 2592x1944 mode a 16:9 view stretched to 4:3?** Found 2026-12-19
+  ([4](#4-physical-setup)): the photographs fit a pinhole camera with pixels
+  about 4/3 taller than wide, and the camera's tilt that fit gives agrees with
+  the arm's joint angles. If so, a mode that keeps the sensor's 4:3 field (its
+  full 4656x3496, say) would show about a third more vertically, which is free
+  room in the frame, and phase 5's calibration has to model the stretch. The
+  check is a photograph of the mat at each mode, with no arm motion, comparing
+  the fitted focal lengths.
 - ~~What Python version does the Jetson repo target?~~ **Answered December
   2026:** CPython 3.12 in a uv venv, since the Jetson's reinstall
   ([11](#11-tooling-and-python-versions)). It no longer argues for the RDK X3

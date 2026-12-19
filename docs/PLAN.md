@@ -21,7 +21,9 @@ cards or a hand can still be in the way.
 
 **Current phase:** 1. Phase 0 done (0.7 to 0.10 on 2026-12-13), and 1.1 to 1.4 the same day: the
 robot now enters the drafting sub-mode, aims the arm camera at the mat, sets its own focus, and
-names the cards on it when the touch panel's LOOK is tapped.
+names the cards on it when the touch panel's LOOK is tapped. On 2026-12-19 the box went: the
+robot drafts standing on the table at its edge, with a new drafting pose that read 15 of 15
+cards in 3.2 s; 1.5 became the parking guidance, and the glare sweep was dropped.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -98,10 +100,22 @@ since 0.1 to 0.6 run on the PC only, but the assumptions under phase 1 changed:
 Phase 1 is reworded accordingly, and 0.7 and 1.7 now say which half is
 physical; the rest of phases 0 and 2 to 5 stand.
 
-**Next action:** **task 1.5**, capture and the glare sweep, starting from 1.4's drafting
-pose as the centre pose; the side poses move the arm, so trying them needs Marco at the robot.
-Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides)
-and the glare sweep (1.5 tries it).
+**No box, and no glare sweep, since 2026-12-19** (Marco, after a test at the robot;
+[DESIGN 4](DESIGN.md#4-physical-setup) and [6](DESIGN.md#6-glare-handling)). Measured from
+the markers, the space around the mat in the frame is what is scarce, not resolution, and the
+box would be a random object every time, so a different height at every draft. Standing on
+the table at its edge, the robot read a full pack of 15 from three arm poses; pose A,
+`[91, 70, 64, 0, 91]`, is now the drafting pose (RDK X3 repo bc75b4d), and still frames the
+mat with the robot parked 6 to 8 cm off sideways or 8 cm closer. The arm cannot do much better,
+having its wrist at its stop. The same measurement ruled out the glare sweep: turning the base
+moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
+by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
+
+**Next action:** **task 1.5**, the parking guidance on the touch panel. First, with Marco at
+the robot, enter the drafting sub-mode once to confirm pose A from the RDK X3's config (it
+passes through the vision sub-mode on the way, with the robot's wheels on the table:
+[DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)).
+Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides).
 
 **Blocked on:** nothing.
 
@@ -443,7 +457,9 @@ match is much worse than a rejection, since a rejection can ask a human.
         headlight through the RDK X3's panel endpoint (`toggle_headlight`), so
         nobody had to touch it mid-session.
       - The aim settled at **43% mat coverage, 3.84 to 5.37 px/mm**, on a near
-        top-down view. The aim tool's 45% target was not chased: closing the
+        top-down view (in fact 55 degrees below horizontal, measured from the
+        markers on 2026-12-19: [DESIGN 4](DESIGN.md#4-physical-setup)). The
+        aim tool's 45% target was not chased: closing the
         last two points would have pushed a marker to the frame's edge, for
         nothing the hash needs. With the arm locked and the mat taped down, the
         markers stayed within 4.3 px of the first photo throughout.
@@ -611,7 +627,8 @@ match is much worse than a rejection, since a rejection can ask a human.
         1.4, which now switches it on.
       - **Glare sweep: kept** as designed, not needed to pass the gate; only a
         real second pose can say whether it gets around a lamp
-        ([DESIGN 6](DESIGN.md#6-glare-handling)).
+        ([DESIGN 6](DESIGN.md#6-glare-handling)). Dropped on 2026-12-19,
+        before it was built: this arm cannot move the camera far enough.
       - **Inset 4% and hash 16 x 16**, unchanged; 2%, 6%, 8%, 12 x 12 and
         24 x 24 were all tried and none did better
         ([DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08)).
@@ -788,8 +805,9 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         last look read. Deliberately plain: the warped view of the mat and
         the pick's name strip are 1.6.
       - **The draft state is not loaded**: there is none before phase 3.
-      - **The arm pose came forward from 1.5.** The first run at the robot
-        showed the camera looking at the room: outside the arm sub-modes the
+      - **The arm pose came forward from 1.5** (replaced on 2026-12-19 by
+        pose A, for the robot on the table with no box: see 1.5). The first
+        run at the robot showed the camera looking at the room: outside the arm sub-modes the
         RDK X3 keeps the arm folded, so without a pose of its own the drafting
         could not see the mat. Entering the sub-mode now moves the arm to the
         drafting pose (`configs/draft_mode.yaml` in the RDK X3 repo, 5 servo
@@ -821,16 +839,30 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         ([DESIGN 4](DESIGN.md#4-physical-setup)).
       - **1.5 no longer waits for the autofocus**, since the focus is locked
         here: its settling only has to cover an arm that has just moved.
-- [ ] 1.5 Frame capture and the adaptive glare sweep: centre pose first (1.4's
-      drafting pose, already taken on entering the sub-mode), arm
-      moves left and right only if cards are unresolved, best-of per card in mat
-      coordinates. At every pose, a frame only counts once the sharpness over
-      the mat has stopped changing, so that a camera still swaying from the
-      arm's move is not caught (the focus itself is locked by 1.4's sweep,
-      [DESIGN 4](DESIGN.md#4-physical-setup)). The camera is
-      already open and focused from 1.4, so a pick pays for none of that. The
-      arm poses can be tried out over SSH with the robot on its base, as long
-      as Marco is at the robot.
+- [ ] 1.5 **Parking guidance on the touch panel**, for the robot standing on
+      the table at its edge, with no box, the arm in pose A
+      ([DESIGN 4](DESIGN.md#4-physical-setup)). Reworded 2026-12-19 with
+      Marco. It was "frame capture and the adaptive glare sweep": the sweep is
+      dropped, since this arm cannot move the camera far enough to move a
+      reflection off a card ([DESIGN 6](DESIGN.md#6-glare-handling)), and the
+      wait for a camera still swaying after a move goes with it, since the arm
+      no longer moves between looks.
+      - **Done 2026-12-19:** the measurements that settled it, three poses
+        tried at the robot with a full pack (15 of 15 from each), and pose A,
+        `[91, 70, 64, 0, 91]`, set as the drafting pose in the RDK X3 repo's
+        `configs/draft_mode.yaml` (bc75b4d, pulled and the app restarted).
+        Still to confirm: entering the sub-mode once, with Marco at the robot,
+        takes the arm to it.
+      - **To do:** when the sub-mode is entered, before the focus sweep, the
+        drafting screen shows the arm camera live with the mat's outline and
+        one instruction at a time (left or right, closer or further, turn),
+        worked out from the markers as `scripts/aim_camera.py` in the Jetson
+        repo already does, until the mat sits in the frame with room to spare
+        (a threshold in config). Then the sweep and the looks go on as in 1.4.
+        A robot already parked well gets its OK at once, so the common path
+        loses nothing. Done when Marco can park the robot by the panel alone.
+        A base turn that centres the mat on its own is the fallback if parking
+        by hand proves fiddly; pose A's room should make it unnecessary.
 - [ ] 1.6 The drafting view on the touch panel
       ([DESIGN 7](DESIGN.md#7-signalling-the-pick)): the mat seen from above,
       warped with the recogniser's own homography to the screen's full height,
@@ -849,7 +881,9 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       cards; Claude runs the scans over SSH, reports the unmatched cards and
       drafts their labels from the photographs, as in 0.7, for Marco to check.
 - [ ] 1.8 OCR close-up fallback for low-confidence cards (arm moves in, OCR the
-      title line). Only if 1.7 shows it is actually needed.
+      title line). Only if 1.7 shows it is actually needed. A close-up over a
+      card is also the one arm move that could get around a lamp's glare, now
+      that there is no glare sweep ([DESIGN 6](DESIGN.md#6-glare-handling)).
 
 ## Phase 2: picking
 
@@ -912,7 +946,12 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 ## Risks
 
 - **Sleeve glare** is the main practical risk. Mitigated by matte sleeves,
-  diffuse lighting, and the multi-pose sweep. Phase 0 measures how bad it is.
+  diffuse lighting with no lamp low at the side of the mat, the headlight, and
+  the red outline of 2.6, so a person moves the lamp or the card and looks
+  again. The multi-pose sweep was dropped, since this arm cannot move the
+  camera far enough ([DESIGN 6](DESIGN.md#6-glare-handling)). Phase 0
+  measured it: the gate's three misses of 155 were all under a desk lamp
+  low at the side.
 - **Custom-art proxies** would be invisible to a Scryfall-derived database.
   Mitigated by the enrollment pass, which finds them explicitly.
 - **Draft pacing.** Eight humans will not wait patiently. The per-pick ritual
@@ -920,7 +959,11 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
   seconds. **1.1 measured 8 to 13 s** for a full pack on the Jetson, a few
   seconds only from about 12 cards down. Marco judged that fine (2026-12-13),
   since humans take longer over a full pack; the levers, if it ever is not,
-  are in [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08).
+  are in [DESIGN 2.5](DESIGN.md#25-why-the-hash-finds-the-pose-08). From the
+  drafting pose without the box a full pack took **3.2 s**, and as long from a
+  steeper pose next to it, against 8 to 12 s from a flatter view at the same
+  table (2026-12-19, one or two runs each)
+  ([DESIGN 4](DESIGN.md#4-physical-setup)).
 - **Pick quality.** Cube draftbots are mediocre by human standards and the table
   will notice. Acceptable, this is a demo, not a competitor.
 - **State desync.** One misrecognition corrupts the pool for the rest of the
