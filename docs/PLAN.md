@@ -30,9 +30,9 @@ panel alone, and the drafting is ready in 17 s with one focus sweep. While the r
 charged, 1.6 (the stills show the mat from above), 2.1 and 2.2 (the pick interface and the
 static pick order, rated by CubeCobra's draft Elo until 2.3) were done on the PC; 1.6 was
 seen working on the robot's panel the same night. 2.5, the pick on the panel, was built
-after that and waits on a look seen on the robot's panel. The same day the parking's
-distances were fixed: "back about 26 cm" where a few would do, from back being judged on
-every side of the frame ([DESIGN 4](DESIGN.md#4-physical-setup)); seen with 2.5's look.
+after that, and the parking's distances were fixed: "back about 26 cm" where a few would
+do, from back being judged on every side of the frame ([DESIGN 4](DESIGN.md#4-physical-setup)).
+Both were seen working at the robot on 2026-12-20, which closed 2.5.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -120,9 +120,10 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** the look on the robot's panel that closes **2.5** (a deploy and one look,
-no motion). After it, 2.4's playing of the clips and 3.1's draft state can both be built
-without the robot. 1.7's enrollment and 2.3's ratings are [M]. Entering the sub-mode
+**Next action:** **3.1**'s draft state, or **2.4**'s playing of the clips; both can be built
+without the robot. 3.1 matters more: until it, the pick engine gets an empty pool, so the
+colour bonus never applies and every pick is the pack's highest Elo. 1.7's enrollment and
+2.3's ratings are [M]. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
 ([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
@@ -987,7 +988,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       It stops early when the model is overloaded (6 of the last 10 requests),
       and writes every failed request to `data/voice/api_errors.log`.
       Still to do here: copying the clips to the Jetson and playing them.
-- [ ] 2.5 Show the pick in the drafting view (1.6): a thick outline in its own
+- [x] 2.5 Show the pick in the drafting view (1.6): a thick outline in its own
       colour, and its name in large type in the strip on the right. The
       primary signal ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
       - **Built 2026-12-19, waiting on a look seen on the robot's panel** (the
@@ -1000,6 +1001,14 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         Ring, the pack's best by Elo. Deviation: no pick while a card could
         not be read, which brought 2.6's panel half along
         ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
+      - **Done 2026-12-20, Marco at the robot**: every look that read all 15
+        cards picked Sol Ring, outlined thick in cyan on the picture and
+        written large in cyan under LOOK; every look with a card face down
+        (14 read, 1 unreadable) gave no pick. The deploy needs the panel
+        service restarted as well as the main app: with only the main app
+        restarted, the outline showed and the strip did not. The same session
+        saw the new parking: "back about 19 cm" then parked, and "about 5 cm
+        to its left" then parked.
 - [ ] 2.6 Refuse-to-guess path: instead of picking blind, the unreadable card
       outlined in red and a line on the panel saying so, spoken too once its
       one fixed clip is recorded.
