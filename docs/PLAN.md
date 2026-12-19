@@ -111,10 +111,11 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** **task 1.5**, the parking guidance on the touch panel. First, with Marco at
-the robot, enter the drafting sub-mode once to confirm pose A from the RDK X3's config (it
-passes through the vision sub-mode on the way, with the robot's wheels on the table:
-[DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)).
+**Next action:** **task 1.5**, the parking guidance on the touch panel. Pose A is confirmed
+in the sub-mode itself. Entering it still passes through the vision sub-mode, now with the
+robot's wheels on the table
+([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
+which is Marco's call.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides).
 
 **Blocked on:** nothing.
@@ -851,8 +852,11 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         tried at the robot with a full pack (15 of 15 from each), and pose A,
         `[91, 70, 64, 0, 91]`, set as the drafting pose in the RDK X3 repo's
         `configs/draft_mode.yaml` (bc75b4d, pulled and the app restarted).
-        Still to confirm: entering the sub-mode once, with Marco at the robot,
-        takes the arm to it.
+        Confirmed the same day: Marco entered the sub-mode, the arm went to
+        pose A, the focus sweep found the mat at once (240) and the drafting
+        was ready 19.8 s after entering; two looks, asked through the RDK X3's
+        panel endpoint as LOOK asks, read 15 of 15 in 4.0 and 4.9 s, and the
+        panel showed them outlined in green.
       - **To do:** when the sub-mode is entered, before the focus sweep, the
         drafting screen shows the arm camera live with the mat's outline and
         one instruction at a time (left or right, closer or further, turn),
