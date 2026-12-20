@@ -149,8 +149,17 @@ the cards' long side, a ceiling light's about 7.5. The close-up 1.8 had planned 
 the mat from the table's edge, so it neither gets OCR the resolution it needs nor moves a
 reflection. 1.8 is reworded to the pulled-back look, still only if 1.7 shows glare costs cards.
 
+**Drafting is the autonomous mode's first sub-mode, since 2026-12-20** (Marco;
+[DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)). From the
+user-controlled mode, "next mode" now enters the drafting, so the way to it no longer passes through
+the vision sub-mode, whose tracking could drive the wheels with the robot on the table by the mat;
+the way to vision passes through the drafting instead. RDK X3 repo 3f21814, not deployed yet: the
+robot was off.
+
 **Next action:** 3.4's last check and 3.5 at the robot, both deployed 2026-12-20: Jetson
-repo d0d5792 (`mtg_cube_draft` 4b4dafb), RDK X3 repo 4db55d2.
+repo d0d5792 (`mtg_cube_draft` 4b4dafb), RDK X3 repo 4db55d2. Before them, deploy the
+drafting-first order, RDK X3 repo 3f21814 (`git pull`, then `systemctl restart robot_control`),
+and check that "next mode" from the user-controlled mode enters the drafting.
 - 3.4 (the rest of its list worked on 2026-12-20): with one player, a card taken out
   of a pack the robot made no pick from is "I count 12 cards, I expected 13.", and
   LOOK again goes on.
@@ -165,11 +174,7 @@ repo d0d5792 (`mtg_cube_draft` 4b4dafb), RDK X3 repo 4db55d2.
 
 Without the robot: 4.3, the draftbot against the pick order on the drafts recorded since 3.5,
 once some are copied to the PC. 1.7's enrollment and 2.3's ratings are [M], and
-so is copying the clips to the robot as more are recorded. Entering the sub-mode
-still passes through the
-vision sub-mode, with the robot's wheels on the table
-([DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)),
-which is Marco's call.
+so is copying the clips to the robot as more are recorded.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides).
 
 **Blocked on:** nothing.
@@ -833,7 +838,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       - **RDK X3:** the mode `autonomous_vision` became `autonomous`, with the
         sub-modes `vision` (first, Marco's call: see
         [DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)
-        for the risk it keeps) and `drafting`. `DraftMode` (`draft_mode.py`)
+        for the risk it kept) and `drafting`. **Since 2026-12-20 `drafting`
+        comes first** (Marco, same section; RDK X3 repo 3f21814). `DraftMode` (`draft_mode.py`)
         zeroes the wheels, switches the headlight on (and off on leaving only
         if it was the one that switched it on), and sends `set_draft_mode`
         on entering, on leaving and to every Jetson that connects. The vision

@@ -1562,19 +1562,31 @@ needs: the tracking drives the wheels, and the drafting wants them off. The
 camera is not what keeps them apart, since the tracking uses the RDK X3's own
 camera, on its BPU, and the drafting the arm camera on the Jetson.
 
-**Vision comes first** (Marco, 2026-12-13), as before the split, so entering
-the autonomous mode still starts the tracking. I had proposed drafting first,
-because the way to the drafting sub-mode then passes through vision: from the
-user-controlled mode, "next mode" lands on vision, and "next sub-mode" on
-drafting. **That is a known risk:** for the moments it is in vision, the
-tracking can drive the wheels toward a target it sees, with the cards and the
-mat in front of the robot. The robot usually sits on its base with the wheels
-free, which is why it was accepted. In a real draft it does not: since
-2026-12-19 it stands on the table at its edge, with no box
-([4](#4-physical-setup)), so that moment in vision has its wheels on the table
-next to the drop. If it ever bites, the order is set where
-the RDK X3 registers the sub-modes (`add_sub_mode`, whose `first=True` the
-vision sub-mode gets in `main_thread.py`).
+**Drafting comes first** (Marco, 2026-12-20): from the user-controlled mode,
+"next mode" enters the drafting, and "next sub-mode" moves on to vision. The
+order is set where the RDK X3 registers the sub-modes (`add_sub_mode`, whose
+`first=True` the drafting gets in `draft_mode.py`), and it holds whichever of
+the two registers first.
+
+Until then vision came first (Marco, 2026-12-13), as before the split, so that
+entering the autonomous mode still started the tracking. I had proposed
+drafting first back then, because with vision first the way to the drafting
+passes through vision, and for the moments it is in vision the tracking can
+drive the wheels toward a target it sees, with the cards and the mat in front
+of the robot. That was accepted as a known risk while the robot sat on its
+base with the wheels free. In a real draft it does not: since 2026-12-19 it
+stands on the table at its edge, with no box ([4](#4-physical-setup)), so that
+moment in vision had its wheels on the table next to the drop. Drafting first
+removes the risk.
+
+**The cost moved to the way to vision**, which now passes through the
+drafting: for a moment the arm swings to the drafting pose, the headlight
+comes on and the Jetson starts taking the arm camera, until "next sub-mode"
+folds the arm and gives it all back. The Jetson copes with a leave while it is
+still starting (the stop queued behind the start closes whatever was opened),
+and a drafting left before its first look leaves no draft folder on disk
+(PLAN 3.5). The voice's `next_mode` lands there too: asked for the next mode,
+the robot now takes the drafting pose rather than starting the tracking.
 
 ### 10.4 Who tells whom what
 
