@@ -48,6 +48,9 @@ picture's cards, toggled by a tap on it. Marco's looks at those found one gap, a
 taken out of a pack with no pick going by unwarned with one player, fixed at once. Then
 3.5 the same night: each draft kept on disk with every look's capture and cards, and
 entering resumes the last draft if it has picks left and changed within 3 hours.
+4.1 the same day, on the PC: CubeCobra's draftbot is a small network with public weights,
+which cut down to the cube runs in numpy in 0.1 ms, so phase 4 needs no new dependency on
+the robot ([DESIGN 8](DESIGN.md#8-pick-engine)).
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -149,7 +152,8 @@ repo d0d5792 (`mtg_cube_draft` 4b4dafb), RDK X3 repo 4db55d2.
   jetson@192.168.1.6:GIT/voice_robot_interaction/mtg_cube_draft/data/drafts data/`,
   and check that `log.jsonl` and the `look_NNNN.jpg` there match the looks.
 
-Without the robot: 4.1, how CubeCobra's draftbot can be run. 1.7's enrollment and 2.3's ratings are [M], and
+Without the robot: 4.2, CubeCobra's draftbot as a `PickEngine`, once Marco settles where its
+weights live (4.2). 1.7's enrollment and 2.3's ratings are [M], and
 so is copying the clips to the robot as more are recorded. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
@@ -1147,9 +1151,27 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 
 ## Phase 4: real draft bot
 
-- [ ] 4.1 Investigate how CubeCobra's draftbot can actually be invoked. Prefer
+- [x] 4.1 Investigate how CubeCobra's draftbot can actually be invoked. Prefer
       running the model locally over a network call mid-draft.
+      **Done 2026-12-20, on the PC**: locally, and in numpy alone. The bot is now
+      a small network (an encoder of the pool and a draft decoder, three dense
+      layers each) whose weights CubeCobra publishes, anonymous, at
+      `assets.cubecobra.com/model/<version>/`; the served version was
+      `20261111-134940`. Cut down to the cube's 540 cards, all of them in its
+      vocabulary, it gives the same logits as the whole model: 3.5 MB, 0.1 ms a
+      pick, no TensorFlow. It matches CubeCobra's own reference outputs, and in
+      simulated drafts it stays in its colours more than `PickOrder` does with
+      no bonus of its own ([DESIGN 8](DESIGN.md#8-pick-engine)). The spike's
+      scripts were not kept; 4.2 builds the real ones.
 - [ ] 4.2 Implement it behind the phase 2.1 interface.
+      Shape from 4.1 ([DESIGN 8](DESIGN.md#8-pick-engine)): an `offline/` script
+      downloads the served version's `encoder` and `draft_decoder` (about 160 MB,
+      the PC only), checks them against the bundle's `parity.json`, and keeps the
+      cube's rows and columns, rebuilt with the hash database when the cube
+      rotates; a `runtime/` engine runs the forward pass in numpy and takes the
+      pack's card with the highest logit. Open: where the cut-down weights live
+      (committed, or `data/` and `scp`ed like the hash database), and what a card
+      the model does not know gets after a rotation.
 - [ ] 4.3 Compare against the static list on recorded packs before switching the
       default.
 

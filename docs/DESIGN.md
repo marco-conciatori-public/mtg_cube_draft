@@ -1015,8 +1015,9 @@ implementation is swappable in one place.
   debuggable, and it makes picks that look reasonable to a table of humans.
   Crucially it means the earlier phases are not blocked on any ML.
 - **Later: CubeCobra's draftbot.** A trained model with full cube context, open
-  source under ISC. Verify how it can be invoked before designing around it;
-  running the model locally is preferable to a network call mid-draft.
+  source (under ISC when this was written, Apache 2.0 by 4.1). Verify how it can
+  be invoked before designing around it; running the model locally is preferable
+  to a network call mid-draft.
   Lighter-weight alternatives if it proves awkward to embed:
   `RyanSaxe/MagicDraftBot`, `madrury/mtg-draftbot`.
 - **Not useful here:** 17Lands data, which covers retail limited, not cube.
@@ -1050,6 +1051,54 @@ static list as `PickOrder`, with its parameters in `configs/pick_engine.toml`.
   (colourless included) 46% of the time with no bonus, 59% at 0.1 and 69% at 0.2. 59% is about
   26 cards, about the 23 a deck plays besides its basic lands, and the robot still takes a much
   better card outside its colours. 2.3 can retune it.
+
+**What 4.1 found (2026-12-20): CubeCobra's draftbot is a small network with public weights, and
+it runs in numpy.** Easier than any option above, so the lighter-weight alternatives are moot.
+
+- **What the bot is.** No longer the heuristic of the 2020 primer: since 2023 it is a neural
+  network, retrained by a pipeline in the repo (`packages/ml`), and the site serves one version
+  of it to every bot in every draft. An encoder takes the pool as a multi-hot vector over the
+  model's vocabulary (39,290 cards in the version served now) through three dense layers (512 and
+  256 with ReLU, then a linear 128); the draft decoder takes those 128 numbers back up (256 and
+  512 with ReLU, then a linear layer of one logit per card in the vocabulary). The pick is the
+  pack's card with the highest logit; the softmax over the pack's cards that CubeCobra shows is
+  only for display. The pool is the whole input: pack and pick number play no part, as in
+  `PickOrder`. Its training adds a penalty on land picks, so it does not first-pick lands.
+- **Where it is.** Every version is a TF.js graph model published at
+  `https://assets.cubecobra.com/model/<version>/` (`encoder/`, `draft_decoder/`,
+  `indexToOracleMap.json`, `manifest.json`, `parity.json`), anonymous and unsigned. The version
+  the site serves is on any cube page, as `modelVersion` in its embedded props: `20261111-134940`
+  on 2026-12-20, trained on CubeCobra's last three years of cubes, decks and picks. The older
+  `v3` is also in the public S3 bucket `cubecobra-public`, under `model/`. The repo's licence is
+  Apache 2.0 now, not ISC; the weights state no licence of their own.
+- **Why numpy, not TensorFlow.** The graph is three fused matrix multiplications per model, bias
+  and ReLU, all float32 and unquantized, so the forward pass is six lines of numpy, which
+  `runtime/` already has. TF.js, ONNX Runtime or TensorFlow Lite on the Jetson would be a
+  dependency for nothing.
+- **Why it can be cut down to the cube.** The pack and the pool only ever hold cube cards, so
+  every other row of the encoder's first layer meets a zero and every other column of the
+  decoder's last layer is never looked at. Keeping the 540 cube cards' rows and columns gives the
+  same logits (within 2e-6 on 50 random pools): 883k parameters, 3.5 MB in float32, and 0.1 ms
+  a pick on the PC. Stored in float16 it would be half that, and gave the same pick in 5000 of
+  5000 random packs and pools. All 540 cards of the cube are in the served model's vocabulary,
+  so none needs the stand-in CubeCobra gives a card it was not trained on.
+- **Checked against CubeCobra's own reference.** Each bundle's `parity.json` holds Keras's
+  outputs for 16 cubes. The numpy forward pass gives the same best card among the 512 sampled
+  ones for all 16, with a largest difference of 0.7% of a value (CubeCobra scales by the value
+  above 1); float64 gives the same, so the difference is in the reference, which was probably
+  computed with the TF32 matrix products TensorFlow uses by default on the A10G GPU it trains on.
+- **How it picks, against `PickOrder` (a first look; 4.3 is the real comparison).** With an empty
+  pool its order has a rank correlation of 0.74 with Elo, and its top ten are the same power and
+  fast mana. In the simulation above (40 drafts, the seven other seats by Elo with noise), its 45
+  picks fit its two main colours 71% of the time against 65% for Elo with the 0.1 bonus in the
+  same drafts, with no bonus of its own, and it took the same card as `PickOrder` 48% of the
+  time. Its pools read as decks: in the first draft a green-white creature deck with Stoneforge
+  Mystic, Ephemerate and Flickerwisp, where `PickOrder`'s ran over four colours.
+- **Passed over.** A call to CubeCobra (its ML playground has a draft endpoint, the same model):
+  the network mid-draft, for nothing, since local costs 0.1 ms. An LLM picking: the network
+  again, and a quota (the free Gemini keys are spent on the clips, [7](#7-signalling-the-pick)).
+  `RyanSaxe/MagicDraftBot` and `madrury/mtg-draftbot`: not worth evaluating, since nothing they
+  could offer beats a model trained on CubeCobra's own cube drafts that already runs locally.
 
 ## 9. Draft state
 
@@ -1619,7 +1668,12 @@ What stands:
 - [hj3yoo/mtg_card_detector](https://github.com/hj3yoo/mtg_card_detector)
 - [Moss Machine](https://kairicollections.github.io/Moss-Machines-Magic-the-Gathering-sorting/), 256-bit pHash, contour plus perspective correction
 - [CubeCobra](https://github.com/dekkerglen/CubeCobra) and its
-  [DraftBot primer](https://cubecobra.com/content/article/5f946f71e8f97310047fe794)
+  [DraftBot primer](https://cubecobra.com/content/article/5f946f71e8f97310047fe794), which
+  describes the 2020 heuristic bot, replaced since by a network. The network's code, as read
+  for 4.1 at commit 5730c54: `packages/ml/ccml/model.py` (the layers),
+  `packages/recommenderService/src/mlutils/ml.ts` (`draft`, the pick),
+  `packages/utils/src/drafting/mlScoring.ts` (the pack's ranking and the rule for cards it does
+  not know) and `packages/utils/src/ml/modelBundle.ts` (the published bundle's layout)
 - [RyanSaxe/MagicDraftBot](https://github.com/RyanSaxe/MagicDraftBot),
   [madrury/mtg-draftbot](https://github.com/madrury/mtg-draftbot)
 
