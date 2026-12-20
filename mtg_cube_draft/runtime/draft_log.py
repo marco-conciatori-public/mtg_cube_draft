@@ -87,6 +87,13 @@ class DraftLog:
         }
         _write_whole(self.folder / STATE_FILE, json.dumps(state, ensure_ascii=False))
 
+    def end(
+        self, draft: DraftState, names: Mapping[str, str] | None = None, why: str = ENDED_NEW_DRAFT
+    ) -> None:
+        """The draft over for good, as NEW DRAFT ends it: kept as it was, never to be resumed."""
+        self.save(draft, names=names, ended=why)
+        self.record('ended', why=why)
+
     def record(self, event: str, **details: Any) -> None:
         """A line in the draft's log: what happened, when, and its details, which JSON has to hold."""
         line = json.dumps({'event': event, 'at': _clock(), **details}, ensure_ascii=False)

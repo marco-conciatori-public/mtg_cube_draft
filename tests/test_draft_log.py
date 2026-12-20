@@ -93,6 +93,14 @@ def test_a_last_change_later_than_now_is_resumed_since_the_clock_is_behind(archi
     assert resumed is not None
 
 
+def test_a_draft_ended_by_new_draft_is_kept_and_never_resumed(archive):
+    log = kept(archive, started_draft())
+    log.end(started_draft(), names={'p0c0': 'Sol Ring'})
+    resumed, reason = archive.resume(now=time.time())
+    assert resumed is None and reason.endswith('ended (new draft)')
+    assert json.loads((log.folder / LOG_FILE).read_text(encoding='utf-8'))['event'] == 'ended'
+
+
 def test_only_the_last_draft_is_resumed(archive):
     """An older draft left unfinished had a newer one started after it."""
     kept(archive, started_draft())
