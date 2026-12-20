@@ -160,6 +160,39 @@ def test_with_one_player_the_same_pack_a_card_down_is_the_next_pick():
     assert position == Position(pack_number=1, pick_number=2, again=False, pool=('a1',))
 
 
+def test_with_one_player_a_card_gone_from_a_pack_it_made_no_pick_from_is_a_doubt():
+    """Marco at the robot: no pick for a card it could not read, then a card taken out. It went on to the
+    next pick, as if the table had moved on, and lost this one; with more players it was a doubt already."""
+    draft = DraftState(pack_size=15, players=1)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    cards = without(pack('a'), 'a1')
+    assert draft.see(cards[:-1], unread=1).to_pick  # a14 not read: the robot asks, no pick
+    gone = without(cards, 'a5')
+
+    position = draft.see(gone)
+
+    assert position.doubt.kinds == (DOUBT_COUNT,)
+    assert position.doubt.text == 'I count 13 cards, I expected 14.'
+    assert not position.placed and draft.pool == ['a1']
+    confirmed = draft.see(gone)  # the table says it went on: as before, the next pick with none from this one
+    assert confirmed.confirmed and confirmed.pick_number == 3 and draft.unpicked == 1
+
+
+def test_with_one_player_the_card_gone_after_an_undo_of_the_pick_is_a_doubt():
+    """Marco's look: the pick made without the card it could not read, taken back, then a card taken out."""
+    draft = DraftState(pack_size=15, players=1)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    cards = without(pack('a'), 'a1')
+    draft.see(cards[:-1], unread=1)
+    draft.see(cards[:-1], unread=1)
+    draft.choose('a2')  # LOOK again: picked without it
+    draft.undo()
+
+    assert draft.see(without(cards, 'a5')).doubt.kinds == (DOUBT_COUNT,)
+
+
 def test_a_look_again_that_reads_every_card_forgets_a_name_misread_before():
     """Once confirmed: the name read right is new to the pack, as a card swapped in would be."""
     draft = DraftState(pack_size=15, players=8)

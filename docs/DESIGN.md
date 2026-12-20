@@ -1126,7 +1126,12 @@ form:
   there), where the count read it as the next pick. With one player,
   Marco's test of taking one pack down a card at a time, it is the next
   pick: the two cases are the same picture, which is why the number of
-  players has to be known from the start rather than inferred.
+  players has to be known from the start rather than inferred. Unless
+  the robot made no pick from that pack (it could not read a card): the
+  card gone is then not its own, which is a doubt, as it is with more
+  players. Unchecked, the draft read it as the table moving on with no
+  pick and lost one (Marco at the robot, 2026-12-20: a pick without the
+  card it could not read, taken back, then another card taken out).
 - **The players are set on the panel**, a - and + under LOOK until the
   first look, starting from 8 (`configs/draft_state.toml`) and kept for
   the drafts after until the Jetson's app restarts. With them, the robot

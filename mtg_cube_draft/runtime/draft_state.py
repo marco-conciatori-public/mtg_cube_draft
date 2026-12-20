@@ -15,7 +15,8 @@ in a round's first lap, then the pack it had ``players`` picks before, back with
 fewer cards and its own pick from it gone. The cards also tell apart what the count alone cannot:
 the pack in front of the robot one card short, its pick gone, is LOOK tapped again after the pick
 was taken out (``Position.taken``), not the next pick. With one player (Marco's test of taking a
-pack down one card at a time) it is the next pick.
+pack down one card at a time) it is the next pick, unless the robot made no pick from it: then the
+card gone is not its own, a doubt as it is with more players.
 
 **A pack looked at again** (a card fixed after it could not be read, or LOOK tapped twice) has its
 pick made again, from the same pool, replacing the one before: one pack never gives two cards. A
@@ -347,6 +348,12 @@ class DraftState:
                 placement, pack = _NEXT, known
                 if count != current.count - 1:
                     expected = f'I count {_cards(count)}, I expected {current.count - 1}.'
+                    doubts.append((DOUBT_COUNT, expected, frozenset()))
+                elif same and current.pick is None:
+                    # one player, and no pick from the pack on the mat (it could not read a card): the
+                    # card gone is not the robot's, so the table has to say it went on. Unchecked, it
+                    # went to the next pick and lost this one (Marco at the robot, 2026-12-20)
+                    expected = f'I count {_cards(count)}, I expected {current.count}.'
                     doubts.append((DOUBT_COUNT, expected, frozenset()))
                 due = self._due(current)
                 if known is not None and (due is None or known != due.pack):

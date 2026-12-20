@@ -1121,6 +1121,10 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       read picks without it (2.6, amended), and the names on the picture's
       cards, toggled by a tap on it, with the app now behind an X beside
       DRAFTING ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
+      Marco's looks at these found one gap, fixed the same night: with one
+      player, a card taken out of a pack the robot made no pick from went
+      to the next pick unwarned and lost this one; now it is a doubt, as
+      with more players ([DESIGN 9](DESIGN.md#9-draft-state)).
 - [ ] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.
       With every capture and each card's name, distance and margin, for
       debugging from the PC, since the panel does not show them (1.6).
