@@ -1,93 +1,383 @@
-"""The draft as the robot has seen it: pool, pack and pick, placed by the number of cards on the mat."""
+"""The draft as the robot has seen it: placed by the count, checked by the cards, doubted if they disagree."""
 
 import pytest
 
-from mtg_cube_draft.runtime.draft_state import DraftState, Position
+from mtg_cube_draft.runtime.draft_state import (
+    DOUBT_COUNT,
+    DOUBT_DRAFTED,
+    DOUBT_ELSEWHERE,
+    DOUBT_NOT_BACK,
+    DOUBT_NOT_IN_PACK,
+    DOUBT_PLAYERS,
+    DraftState,
+    Position,
+)
+
+
+def pack(name: str, size: int = 15) -> list[str]:
+    """A pack of its own cards, as the singleton cube has: 'a' gives a1, a2 and so on."""
+    return [f'{name}{index}' for index in range(1, size + 1)]
+
+
+def without(cards: list[str], *taken: str) -> list[str]:
+    return [card for card in cards if card not in taken]
+
+
+class Table:
+    """A table around the robot: everybody takes a card from the pack in front of them at once,
+    then the packs move one seat on, so the robot's first pack is back after ``players`` picks."""
+
+    def __init__(self, players: int, pack_size: int = 15, round_number: int = 1):
+        self.players = players
+        self.packs = [
+            [f'r{round_number}s{seat}c{card}' for card in range(pack_size)] for seat in range(players)
+        ]
+        self.pick = 1
+
+    def in_front(self) -> list[str]:
+        return list(self.packs[(self.pick - 1) % self.players])
+
+    def pass_on(self, robot_takes: str) -> None:
+        robots = (self.pick - 1) % self.players
+        for seat, cards in enumerate(self.packs):
+            if seat == robots:
+                cards.remove(robot_takes)
+            elif cards:
+                cards.pop()
+        self.pick += 1
+
+
+def play(draft: DraftState, table: Table, picks: int) -> None:
+    """The robot drafts ``picks`` picks at ``table``, taking the first card it sees, with nothing in doubt."""
+    for _ in range(picks):
+        cards = table.in_front()
+        position = draft.see(cards)
+        assert position.doubt is None, position.doubt
+        draft.choose(cards[0])
+        table.pass_on(robot_takes=cards[0])
+
+
+# ---------------------------------------------------------------------------------------------- the count
 
 
 def test_the_first_full_pack_is_pack_1_pick_1_with_nothing_drafted():
-    draft = DraftState(pack_size=15)
-    assert draft.see(15) == Position(pack_number=1, pick_number=1, again=False, pool=())
+    draft = DraftState(pack_size=15, players=8)
+    assert not draft.started
+    assert draft.see(pack('a')) == Position(pack_number=1, pick_number=1, again=False, pool=())
+    assert draft.started
 
 
 def test_a_pick_joins_the_pool_when_the_next_pack_is_seen():
-    draft = DraftState(pack_size=15)
-    draft.see(15)
-    draft.choose('lotus')
-    assert draft.pool == [] and draft.drafted == ['lotus']
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    assert draft.pool == [] and draft.drafted == ['a1']
 
-    position = draft.see(14)
+    position = draft.see(pack('b', 14))
 
-    assert position == Position(pack_number=1, pick_number=2, again=False, pool=('lotus',))
+    assert position == Position(pack_number=1, pick_number=2, again=False, pool=('a1',))
     assert draft.pick is None
 
 
 def test_the_same_pack_again_makes_its_pick_again_from_the_same_pool():
     """A card fixed after it could not be read, or LOOK tapped twice: never a second card from one pack."""
-    draft = DraftState(pack_size=15)
-    draft.see(15)
-    draft.choose('lotus')
-    draft.see(14)
-    draft.choose('sol ring')
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(pack('b', 14))
+    draft.choose('b1')
 
-    again = draft.see(14)
+    again = draft.see(pack('b', 14))
 
-    assert again == Position(pack_number=1, pick_number=2, again=True, pool=('lotus',))
-    draft.choose('mox')
-    assert draft.see(13).pool == ('lotus', 'mox')
+    assert again == Position(pack_number=1, pick_number=2, again=True, pool=('a1',))
+    draft.choose('b2')
+    assert draft.see(pack('c', 13)).pool == ('a1', 'b2')
 
 
 def test_a_look_of_the_same_pack_that_could_not_pick_leaves_it_with_no_pick():
     """As the panel says: a pack's pick is its latest look's, and one that could not read a card has none."""
-    draft = DraftState(pack_size=15)
-    draft.see(15)
-    draft.choose('lotus')
-    draft.see(15)
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(pack('a', 14), unread=1)
     draft.choose(None)
 
-    assert draft.see(14).pool == ()
+    assert draft.see(pack('b', 14)).pool == ()
     assert draft.unpicked == 1
 
 
-def test_more_cards_than_the_pack_before_is_a_new_round():
+@pytest.mark.parametrize('players', [1, 2, 3, 5, 8, 12])
+def test_whole_rounds_at_any_table_add_up(players):
+    """The first lap of new packs, then each pack back with as many cards fewer as there are players."""
+    draft = DraftState(pack_size=15, players=players)
+    play(draft, Table(players=players), picks=15)
+    next_round = Table(players=players, round_number=2)
+
+    position = draft.see(next_round.in_front())
+
+    assert (position.pack_number, position.pick_number, position.doubt) == (2, 1, None)
+    assert len(position.pool) == 15
+    draft.choose(next_round.in_front()[0])
+    next_round.pass_on(robot_takes=next_round.in_front()[0])
+    play(draft, next_round, picks=14)
+
+
+def test_cards_it_cannot_read_still_count():
+    draft = DraftState(pack_size=15, players=8)
+    assert draft.see([], unread=15).pick_number == 1
+    draft.choose(None)
+    assert draft.see([], unread=15).again
+    assert draft.see(pack('b', 4), unread=10).pick_number == 2
+
+
+# ---------------------------------------------------------------------------------------------- the cards
+
+
+def test_looking_again_after_the_pick_was_taken_out_is_not_a_second_pick():
+    """The count alone took this for the next pick, and picked a second card from the same pack."""
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+
+    position = draft.see(without(pack('a'), 'a1'))
+
+    assert position.taken == 'a1' and position.doubt is None
+    assert position.placed and not position.to_pick
+    assert (position.pack_number, position.pick_number) == (1, 1)
+    with pytest.raises(ValueError, match='No pack to pick from'):
+        draft.choose('a2')
+    assert draft.see(pack('b', 14)) == Position(pack_number=1, pick_number=2, again=False, pool=('a1',))
+
+
+def test_with_one_player_the_same_pack_a_card_down_is_the_next_pick():
+    """Marco's test at the robot: one pack taken down a card at a time."""
+    draft = DraftState(pack_size=15, players=1)
+    draft.see(pack('a'))
+    draft.choose('a1')
+
+    position = draft.see(without(pack('a'), 'a1'))
+
+    assert position == Position(pack_number=1, pick_number=2, again=False, pool=('a1',))
+
+
+def test_a_look_again_that_reads_every_card_forgets_a_name_misread_before():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see([*without(pack('a'), 'a15'), 'b3'])  # a15 misread as b3
+    draft.choose('a1')
+    draft.see(pack('a'))
+    draft.choose('a1')
+
+    assert draft.see(pack('b', 14)).doubt is None  # b3 in the next pack, where it belongs
+
+
+def test_a_pack_back_may_show_a_card_it_could_not_read_before():
+    draft = DraftState(pack_size=15, players=2)
+    draft.see(pack('a', 14), unread=1)  # a15 not read
+    draft.choose('a1')
+    draft.see(pack('b', 14))
+    draft.choose('b1')
+
+    assert draft.see(without(pack('a'), 'a1', 'a2')).doubt is None
+
+
+def test_the_expected_cards_are_the_pack_on_the_mat_and_the_one_due_back():
+    draft = DraftState(pack_size=15, players=2)
+    assert draft.expected_cards() == frozenset()
+    draft.see(pack('a'))
+    draft.choose('a1')
+    assert draft.expected_cards() == frozenset(pack('a'))
+    draft.see(pack('b', 14))
+    draft.choose('b1')
+    assert draft.expected_cards() == frozenset(pack('b', 14)) | frozenset(without(pack('a'), 'a1'))
+
+
+# ---------------------------------------------------------------------------------------------- doubts
+
+
+def test_a_count_other_than_the_one_due_is_a_doubt_until_the_same_look_again():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    look = pack('b', 13)
+
+    doubted = draft.see(look)
+
+    assert doubted.doubt.kinds == (DOUBT_COUNT,)
+    assert doubted.doubt.text == 'I count 13 cards, I expected 14.'
+    assert not doubted.placed and not doubted.to_pick
+    assert (doubted.pack_number, doubted.pick_number) == (1, 3)  # where it would fall
+    assert draft.pool == [] and draft.pick == 'a1'  # nothing changed
+    with pytest.raises(ValueError, match='No pack to pick from'):
+        draft.choose('b1')
+
+    confirmed = draft.see(look)
+
+    assert confirmed.confirmed and confirmed.to_pick and confirmed.doubt == doubted.doubt
+    assert (confirmed.pick_number, confirmed.pool) == (3, ('a1',))
+
+
+def test_another_doubt_next_is_not_a_confirmation():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    assert not draft.see(pack('b', 13)).placed
+    assert not draft.see(pack('b', 12)).placed
+    assert draft.see(pack('b', 12)).confirmed
+
+
+def test_a_card_hidden_in_the_pack_on_the_mat_is_a_doubt():
+    """A hand over a card: the count alone took it for the next pick."""
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(pack('b', 14))
+    draft.choose('b1')
+
+    hidden = draft.see(without(pack('b', 14), 'b9'))
+
+    assert hidden.doubt.text == 'I count 13 cards, I expected 14.' and not hidden.placed
+    assert draft.see(pack('b', 14)) == Position(pack_number=1, pick_number=2, again=True, pool=('a1',))
+
+
+def test_a_full_pack_before_the_round_is_over_is_a_doubt():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(pack('b', 14))
+    draft.choose('b1')
+
+    early = draft.see(pack('c'))
+
+    assert early.doubt.text == 'I count 15 cards, I expected 13.'
+    assert (early.pack_number, early.pick_number) == (2, 1)
+
+
+def test_a_first_look_at_part_of_a_pack_is_a_doubt_then_counts_from_a_full_one():
+    draft = DraftState(pack_size=15, players=8)
+    look = pack('a', 11)
+    assert draft.see(look).doubt.text == 'I count 11 cards, a new pack has 15.'
+    confirmed = draft.see(look)
+    assert (confirmed.pack_number, confirmed.pick_number, confirmed.confirmed) == (1, 5, True)
+
+
+def test_a_pack_larger_than_a_full_one_starts_its_round_at_its_own_count_once_confirmed():
+    draft = DraftState(pack_size=15, players=8)
+    assert draft.see(pack('a', 16)).doubt.text == 'I count 16 cards, a new pack has 15.'
+    assert draft.see(pack('a', 16)).pick_number == 1
+    draft.choose('a1')
+    assert draft.see(pack('b')) == Position(pack_number=1, pick_number=2, again=False, pool=('a1',))
+
+
+def test_a_card_seen_in_another_pack_is_a_doubt():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+
+    position = draft.see([*pack('b', 13), 'a5'])
+
+    assert position.doubt.kinds == (DOUBT_ELSEWHERE,)
+    assert position.doubt.suspects == {'a5'}
+    assert position.doubt.text == 'The card in red was in another pack.'
+
+
+def test_the_robot_s_own_pick_in_a_pack_back_is_a_doubt():
+    draft = DraftState(pack_size=15, players=2)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(pack('b', 14))
+    draft.choose('b1')
+
+    position = draft.see(without(pack('a'), 'a14', 'a15'))  # a1 still in it
+
+    assert position.doubt.kinds == (DOUBT_DRAFTED,)
+    assert position.doubt.suspects == {'a1'}
+    assert position.doubt.text == 'The card in red is already in my pool.'
+
+
+def test_a_card_the_pack_back_did_not_have_is_a_doubt():
+    draft = DraftState(pack_size=15, players=2)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(pack('b', 14))
+    draft.choose('b1')
+    back = [*without(pack('a', 13), 'a1'), 'z9']  # a14 misread as z9
+
+    position = draft.see(back)
+
+    assert position.doubt.kinds == (DOUBT_NOT_IN_PACK,)
+    assert position.doubt.suspects == {'z9'}
+    assert position.doubt.text == 'The card in red was not in this pack at pick 1.'
+    assert draft.see(back).confirmed
+
+
+def test_several_doubts_come_together_the_cards_in_question_first():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+
+    position = draft.see([*pack('b', 10), 'a1', 'a2'])
+
+    assert position.doubt.kinds == (DOUBT_DRAFTED, DOUBT_ELSEWHERE, DOUBT_COUNT)
+    assert position.doubt.suspects == {'a1', 'a2'}
+    assert position.doubt.text == (
+        'The card in red is already in my pool. The card in red was in another pack. '
+        'I count 12 cards, I expected 14.'
+    )
+
+
+def test_a_pack_back_after_another_number_of_picks_sets_the_players_once_confirmed():
+    draft = DraftState(pack_size=15, players=8)
+    table = Table(players=6)
+    play(draft, table, picks=6)
+    back = table.in_front()
+
+    doubted = draft.see(back)
+
+    assert doubted.doubt.kinds == (DOUBT_PLAYERS,)
+    assert doubted.doubt.text == 'This pack came back after 6 picks, not 8.'
+    assert draft.players == 8
+    confirmed = draft.see(back)
+    assert confirmed.confirmed and confirmed.pick_number == 7 and draft.players == 6
+    draft.choose(back[0])
+    table.pass_on(robot_takes=back[0])
+    play(draft, table, picks=8)
+
+
+def test_a_pack_not_back_when_due_leaves_the_players_to_the_pack_that_comes_back():
+    draft = DraftState(pack_size=15, players=8)
+    table = Table(players=10)
+    play(draft, table, picks=8)
+    fresh = table.in_front()
+
+    doubted = draft.see(fresh)
+
+    assert doubted.doubt.kinds == (DOUBT_NOT_BACK,)
+    assert doubted.doubt.text == 'I expected the pack from pick 1 back, with 8 players.'
+    assert draft.see(fresh).confirmed and draft.players is None
+    draft.choose(fresh[0])
+    table.pass_on(robot_takes=fresh[0])
+    play(draft, table, picks=6)  # pick 11 is the first pack back: no doubt, and it says 10
+    assert draft.players == 10
+
+
+# ---------------------------------------------------------------------------------------------- the rest
+
+
+def test_what_cannot_be_a_draft_is_refused():
     draft = DraftState(pack_size=15)
-    for count, card in zip(range(15, 0, -1), 'abcdefghijklmno', strict=True):
-        draft.see(count)
-        draft.choose(card)
-
-    position = draft.see(15)
-
-    assert (position.pack_number, position.pick_number) == (2, 1)
-    assert position.pool == tuple('abcdefghijklmno')
-
-
-def test_the_pick_number_follows_the_count_even_with_a_pack_unseen():
-    draft = DraftState(pack_size=15)
-    draft.see(15)
-    draft.choose('a')
-    assert draft.see(12).pick_number == 4
-
-
-def test_a_pack_larger_than_a_full_one_starts_its_round_at_its_own_count():
-    draft = DraftState(pack_size=15)
-    assert draft.see(16).pick_number == 1
-    assert draft.see(15).pick_number == 2
-
-
-def test_a_draft_joined_after_its_start_counts_from_a_full_pack():
-    draft = DraftState(pack_size=15)
-    assert draft.see(11) == Position(pack_number=1, pick_number=5, again=False, pool=())
-
-
-def test_nothing_to_place_or_pick_from_is_refused():
-    draft = DraftState(pack_size=15)
-    with pytest.raises(ValueError, match='No pack seen'):
-        draft.choose('lotus')
+    with pytest.raises(ValueError, match='No pack to pick from'):
+        draft.choose('a1')
     with pytest.raises(ValueError, match='at least one card'):
-        draft.see(0)
+        draft.see([])
     with pytest.raises(ValueError, match='pack_size'):
         DraftState(pack_size=0)
+    with pytest.raises(ValueError, match='players go from 1 to 16'):
+        DraftState(pack_size=15, players=0)
+    with pytest.raises(ValueError, match='players go from 1 to 16'):
+        draft.set_players(17)
 
 
-def test_the_shipped_config_is_a_fifteen_card_pack():
-    assert DraftState.from_config().pack_size == 15
+def test_the_shipped_config_is_a_fifteen_card_pack_at_a_table_of_eight():
+    draft = DraftState.from_config()
+    assert (draft.pack_size, draft.players) == (15, 8)
+    assert DraftState.from_config(players=3).players == 3
