@@ -34,6 +34,11 @@ is placed all the same, and the robot picks. So a misread never reaches the pool
 table is never stuck. A doubt is shown, never acted on (no card is dropped from a pack for it),
 since a conflict proves a misread somewhere but not on which side (Marco, 2026-12-20).
 
+**A look can be taken back** (``undo``, PLAN 3.4): the draft goes back to as it was before the
+last look placed, for one the robot went on with wrongly, a doubt confirmed by mistake say. It is
+noticed as the pick is said, with the pack still on the mat, so the table puts it right and looks
+again; taken back again, the look before goes too (Marco, 2026-12-20).
+
 Cards are oracle ids, as everywhere the pick engine is concerned (``runtime/pick_engine.py``).
 Board-agnostic: the Jetson's drafting keeps one for as long as the drafting sub-mode is on, and a
 new one, an empty draft, each time it is entered and when NEW DRAFT is asked for (Marco,
@@ -41,6 +46,7 @@ new one, an empty draft, each time it is entered and when NEW DRAFT is asked for
 ``runtime/``.
 """
 
+import copy
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -166,6 +172,8 @@ class DraftState:
         self._doubt: Doubt | None = None
         # Whether choose applies: the last look was placed with a pick to make.
         self._choosing = False
+        # For each look placed, latest last: the state before it and where it fell, for undo.
+        self._history: list[tuple[dict[str, Any], Position]] = []
 
     @classmethod
     def from_config(cls, path: str | Path | None = None, players: int | None = None) -> 'DraftState':
@@ -234,6 +242,7 @@ class DraftState:
                 doubt=doubt,
             )
 
+        before = copy.deepcopy({name: value for name, value in vars(self).items() if name != '_history'})
         self._doubt = None
         if judgement.players is not None:
             self.set_players(judgement.players)
@@ -241,8 +250,26 @@ class DraftState:
             # more players than were set: the pack due back says how many when it comes
             self.players = None
         position = self._place(placement=judgement.placement, pack=judgement.pack, read=read, unread=unread)
+        position = replace(position, doubt=doubt, confirmed=doubt is not None)
+        self._history.append((before, position))
 
-        return replace(position, doubt=doubt, confirmed=doubt is not None)
+        return position
+
+    def undo(self) -> Position | None:
+        """
+        Takes back the last look placed (PLAN 3.4): the draft as it was before it, so the pick made
+        from it is gone and the pick before is out of the pool again; the players too, if it set
+        them. The next look is judged afresh, never as the confirmation of a doubt, and there is
+        nothing to choose until then. Where the look taken back fell, None when no look is left.
+        """
+        if not self._history:
+            return None
+        before, position = self._history.pop()
+        vars(self).update(before)
+        self._doubt = None
+        self._choosing = False
+
+        return position
 
     def choose(self, oracle_id: str | None) -> None:
         """The pick made from the pack last placed, None for none: it replaces the pack's pick before."""

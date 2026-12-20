@@ -461,6 +461,78 @@ def test_one_player_more_while_the_number_is_not_known_counts_from_the_last_know
     assert draft.change_players(1) == 9
 
 
+# ---------------------------------------------------------------------------------------------- taken back
+
+
+def test_a_look_taken_back_leaves_the_draft_as_it_was_before_it():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(pack('b', 14))
+    draft.choose('b1')
+
+    taken_back = draft.undo()
+
+    assert (taken_back.pack_number, taken_back.pick_number) == (1, 2)
+    assert draft.pool == [] and draft.pick == 'a1' and draft.count == 15
+    assert draft.see(pack('b', 14)) == Position(pack_number=1, pick_number=2, again=False, pool=('a1',))
+
+
+def test_a_doubt_confirmed_by_mistake_taken_back_is_a_doubt_again():
+    """The table looked again with the hand still over a card: taken back, the next look is judged afresh."""
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    short = pack('b', 13)
+    draft.see(short)
+    assert draft.see(short).confirmed
+    draft.choose('b1')
+
+    draft.undo()
+
+    assert draft.see(short).doubt.kinds == (DOUBT_COUNT,)
+    assert draft.see(pack('b', 14)).doubt is None
+
+
+def test_taken_back_again_the_look_before_goes_too_back_to_the_start():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(without(pack('a'), 'a1'))  # taken out already
+
+    assert draft.undo().taken == 'a1'
+    assert draft.undo() == Position(pack_number=1, pick_number=1, again=False, pool=())
+    assert not draft.started and draft.drafted == []
+    assert draft.undo() is None
+    assert draft.see(pack('a')).pick_number == 1
+
+
+def test_players_a_look_set_are_taken_back_with_it():
+    draft = DraftState(pack_size=15, players=8)
+    table = Table(players=3)
+    play(draft, table, picks=3)
+    back = table.in_front()
+    draft.see(back)  # the pack back after 3 picks, not 8: a doubt
+    draft.see(back)
+    assert draft.players == 3
+
+    draft.undo()
+
+    assert draft.players == 8
+
+
+def test_there_is_nothing_to_choose_after_a_look_taken_back():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+    draft.see(pack('b', 14))
+
+    draft.undo()
+
+    with pytest.raises(ValueError, match='No pack to pick from'):
+        draft.choose('a2')
+
+
 def test_what_cannot_be_a_draft_is_refused():
     draft = DraftState(pack_size=15)
     with pytest.raises(ValueError, match='No pack to pick from'):
