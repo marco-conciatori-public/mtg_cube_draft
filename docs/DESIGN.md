@@ -1135,8 +1135,40 @@ In an 8-player draft, 7 of every 15 looks are packs back, checked card by
 card; the first lap is checked by its count and against every card seen
 before. Within one look, the recogniser already keeps one card per name.
 The weakness left: a confirmed doubt goes into the draft as the table
-confirmed it, including a card the robot already has, and the pool is not
-corrected; that is 3.4.
+confirmed it, including a card the robot already has. UNDO (3.4, below)
+takes such a look back while its pack is still on the mat; past that, the
+pool is not corrected.
+
+**The correction is UNDO, taking back the last look (3.4, Marco,
+2026-12-20).** Of the two ways first planned, re-running recognition was
+already there: LOOK again re-reads the same pack and makes its pick again.
+Fixing the pool by hand would mean naming cards out of 540 on the panel,
+for errors that are rare: a pick misread past the margin (none in the
+gate), or a card in the pool the robot never got. What 3.3 left open is a
+look the draft went on with wrongly: a doubt confirmed by mistake (looked
+at again with the hand still over a card), or a wrong pack that added up.
+That is noticed as the pick is said, with the pack still on the mat. So
+UNDO, two taps like NEW DRAFT, takes the draft back to as it was before
+the last look placed: its pick goes, the pick before is out of the pool
+again, and the pack and pick numbers go back, with the players too if
+that look set them. The next look is judged afresh, never as the
+confirmation of a doubt. Tapped again, UNDO takes back the look before,
+as far as the start of the draft, though in practice only the last
+look's pack is still on the mat to look at again. The strip then says
+"Pack 1 · pick 3", "Taken back" and "Put the pack right, then LOOK.",
+naming the look by its pack and pick, since the table never sees look
+numbers. The library keeps a copy of the draft state from before each
+look placed: a whole draft is 45 copies of a few small sets, 23 ms in all.
+Renaming a misread pick and a pool editor were offered and not chosen.
+
+On the panel, UNDO is shown once a look is placed. Before that it would
+only be grey, and the players' - and + need the room. In the portrait
+strip it sits beside NEW DRAFT. The landscape strip is too narrow for
+both labels side by side, so there UNDO sits above NEW DRAFT, both 6 mm
+tall, with NEW DRAFT the lower, furthest from LOOK. The pick and its note
+fit the room left above them: a long name goes to smaller type rather than
+being cut, and a long doubt takes the note's line, since the notice said
+aloud says what to do too.
 
 ## 10. Repository layout and integration
 
