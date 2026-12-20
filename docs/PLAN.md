@@ -35,7 +35,8 @@ do, from back being judged on every side of the frame ([DESIGN 4](DESIGN.md#4-ph
 Both were seen working at the robot on 2026-12-20, which closed 2.5. The same session
 built and closed 2.4: the pick is said out loud with its card's clip, right after the
 picture, for the 103 cards recorded so far. Then, while the robot was off, 2.6's spoken
-half and 3.1's draft state, which brought 3.2's count rule with it.
+half and 3.1's draft state, which brought 3.2's count rule with it, and 3.2's new
+draft, two taps on the panel.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -123,11 +124,12 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** when the robot is next on, deploy the Jetson repo's b693449 (the panel
-service restarted too: its strip changed), copy the notice once recorded, and at the robot:
-a look with a card face down says 2.6's line, and a pack taken down one card at a time shows
-pack 1, pick 1, 2, 3 and picks with the pool (3.1). Without the robot: 3.2's "new draft"
-long-press, or 3.3's singleton constraints. 1.7's enrollment and 2.3's ratings are [M], and
+**Next action:** when the robot is next on, deploy the Jetson repo's c997feb and the RDK X3
+repo's 5e51b3b (both main apps restarted, and the Jetson's panel service too: its strip
+changed), copy the notice once recorded, and at the robot: a look with a card face down says
+2.6's line, a pack taken down one card at a time shows pack 1, pick 1, 2, 3 and picks with
+the pool (3.1), and NEW DRAFT tapped twice empties the strip, the next look being pack 1,
+pick 1 again (3.2). Without the robot: 3.3's singleton constraints. 1.7's enrollment and 2.3's ratings are [M], and
 so is copying the clips to the robot as more are recorded. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
@@ -1049,8 +1051,12 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       35b3ff5 ([DESIGN 9](DESIGN.md#9-draft-state)).
 - [ ] 3.2 Pack boundary inference from card count (`count > previous_count`
       means a new pack), plus an explicit long-press for "new draft".
-      **The count rule came with 3.1** (2026-12-20). Left: the long-press;
-      until it, entering the sub-mode starts a new draft.
+      **The count rule came with 3.1** (2026-12-20). **The new draft is
+      built, waiting on the robot** (2026-12-20): two taps on NEW DRAFT, at
+      the foot of the drafting strip, rather than a long-press (Marco's
+      choice: the panel's own way of confirming, [DESIGN 9](DESIGN.md#9-draft-state)).
+      Entering the sub-mode still starts one as well. Jetson repo c997feb,
+      RDK X3 repo 5e51b3b, `robot_link` 9efced4.
 - [ ] 3.3 Singleton constraints fed back into recognition: exclude already-drafted
       cards from the candidate set, forbid duplicates within a pack.
 - [ ] 3.4 Correction path: a "that's wrong" input (a touch panel button)

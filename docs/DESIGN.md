@@ -1049,8 +1049,21 @@ not shift the numbers after it.
 2026-12-20), until 3.5 keeps the draft on disk and entering can restore
 it. That suits testing, and leaving the sub-mode mid-draft is rare. The
 RDK X3 resending the sub-mode's state on a reconnection does not start
-one, since the Jetson acts only on a change of state. The long-press is
-left for 3.2.
+one, since the Jetson acts only on a change of state.
+
+**A new draft can also be asked for, with two taps** (3.2, Marco,
+2026-12-20): NEW DRAFT at the foot of the panel's drafting strip, away
+from LOOK. The first tap turns it red, saying "Tap again", and a second
+within 4 s sends it, as the System page's buttons that lose state do.
+Two taps rather than the long-press first planned: the panel already
+confirms that way and has nothing that times a press, and a long-press
+shows nothing while it is held, so it is easy to cut short or not to
+know about. The robot's body buttons, the other place a long-press could
+live, stay off. The panel sends it to the RDK X3, which refuses it
+outside the drafting sub-mode or with the Jetson unlinked, like LOOK, and
+forwards it otherwise. The Jetson queues it behind any look under way,
+so it never falls between a look's count and its pick; it empties the
+strip, and the picture shows the mat with nothing outlined.
 
 **The count is only as good as the recognition.** A hand over the mat, or
 a card the detector misses, makes a pack look one card smaller: read as
