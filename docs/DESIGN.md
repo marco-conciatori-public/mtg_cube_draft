@@ -115,8 +115,10 @@ Three properties of the problem, all of which the design exploits:
   outside the cube is rejected. This absorbs most of the accuracy cost of having
   many rows per name.
 - **Singleton constraints.** A card the robot has already drafted cannot
-  reappear, and no card appears twice within one pack. Both are usable as hard
-  filters on the match.
+  reappear, and no card appears twice within one pack. First planned as hard
+  filters on the match; built as checks instead (3.3,
+  [9](#9-draft-state)), since a conflict proves a misread but not on which
+  side, and a filter would turn a misread into another one silently.
 
 ### 2.4 Plan B if pHash fails the phase 0 gate
 
@@ -1068,9 +1070,66 @@ strip, and the picture shows the mat with nothing outlined.
 **The count is only as good as the recognition.** A hand over the mat, or
 a card the detector misses, makes a pack look one card smaller: read as
 the next pick, the pick before joins the pool and the robot picks from
-the same pack again; the count coming back then reads as a new pack. This
-is what 3.4's correction path is for, and the pack and pick numbers on the
-panel are how the table notices.
+the same pack again; the count coming back then reads as a new pack.
+3.3's checks below catch that case; what they cannot put right is 3.4's.
+
+**Checked, not assumed (3.3, Marco, 2026-12-20).** Marco asked whether
+the draft should check that everything is as expected rather than assume
+it: the count going down by one or starting again at 15, the number of
+players asked at the start, each pack coming back after that many picks,
+and no duplicates across packs and picks. All of it went in, in this
+form:
+
+- **The cards say which pack it is.** The cube is singleton, so two
+  looks sharing a card are the same physical pack; the majority of a
+  look's cards decides, so one misread does not move it to another pack.
+  This is what the count alone could not tell: the pack on the mat one
+  card short, the robot's pick gone, is LOOK tapped again after the pick
+  was taken out, so no second pick (the robot says it already picked
+  there), where the count read it as the next pick. With one player,
+  Marco's test of taking one pack down a card at a time, it is the next
+  pick: the two cases are the same picture, which is why the number of
+  players has to be known from the start rather than inferred.
+- **The players are set on the panel**, a - and + under LOOK until the
+  first look, starting from 8 (`configs/draft_state.toml`) and kept for
+  the drafts after until the Jetson's app restarts. With them, the robot
+  knows the pack due: one new to it in a round's first lap, then the one
+  it had that many picks before, with as many cards fewer, its own pick
+  from it gone, and only cards it had then (or ones it could not read
+  then). A pack back after another number of picks is a doubt; confirmed,
+  it sets the number. One not back when due, confirmed, leaves the number
+  unknown until the first pack back says it. So a wrong number costs one
+  confirmation, not a draft.
+- **What does not add up is a doubt**: a count other than the one due, a
+  card already drafted, one seen in another pack, one the pack did not
+  have, a pack back early or late. A doubted look is not placed and the
+  robot does not pick; the panel says why in red where the pick goes,
+  outlines the cards in question in red, and a notice is said. The table
+  checks and puts it right, and looks again. **The same doubt on the next
+  look confirms it** (Marco's choice): the table found nothing wrong, so
+  the look is placed and the robot picks. The table is never stuck, which
+  a refusal without a way past it would have done, say with a card truly
+  lost on the floor.
+- **Doubts are shown, never acted on.** DESIGN 2.3 planned the singleton
+  rule as a hard filter on the match. A conflict proves a misread
+  somewhere but not on which side: an earlier look may be the wrong one,
+  and a filter would then force a second misread silently. So no card is
+  dropped from a pack or a candidate set for a doubt. One exception points
+  the other way: **a second chance for a card not read.** When the next
+  pack is one seen before (the pack on the mat again, or the one due
+  back), the recogniser searches a card it could not read again among
+  that pack's cards alone, less those already read. The margin is then
+  to the nearest of those, not to the whole cube, which reads a card
+  with a near-twin in the cube; the distance limit still holds, so a card
+  that is none of them stays unread. A card already read is never read
+  again this way: a read that contradicts the draft is a doubt.
+
+In an 8-player draft, 7 of every 15 looks are packs back, checked card by
+card; the first lap is checked by its count and against every card seen
+before. Within one look, the recogniser already keeps one card per name.
+The weakness left: a confirmed doubt goes into the draft as the table
+confirmed it, including a card the robot already has, and the pool is not
+corrected; that is 3.4.
 
 ## 10. Repository layout and integration
 

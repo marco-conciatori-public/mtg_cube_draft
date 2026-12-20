@@ -36,7 +36,9 @@ Both were seen working at the robot on 2026-12-20, which closed 2.5. The same se
 built and closed 2.4: the pick is said out loud with its card's clip, right after the
 picture, for the 103 cards recorded so far. Then, while the robot was off, 2.6's spoken
 half and 3.1's draft state, which brought 3.2's count rule with it, and 3.2's new
-draft, two taps on the panel.
+draft, two taps on the panel. Then 3.3, grown from Marco's question whether the draft
+should check rather than assume: each pack known by its cards, the players set on the
+panel, and whatever does not add up a doubt, which the same look again confirms.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -124,12 +126,16 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** when the robot is next on, deploy the Jetson repo's c997feb and the RDK X3
-repo's 5e51b3b (both main apps restarted, and the Jetson's panel service too: its strip
-changed), copy the notice once recorded, and at the robot: a look with a card face down says
-2.6's line, a pack taken down one card at a time shows pack 1, pick 1, 2, 3 and picks with
-the pool (3.1), and NEW DRAFT tapped twice empties the strip, the next look being pack 1,
-pick 1 again (3.2). Without the robot: 3.3's singleton constraints. 1.7's enrollment and 2.3's ratings are [M], and
+**Next action:** when the robot is next on, deploy the Jetson repo's 8bff0eb and the RDK X3
+repo's 4929573 (both main apps restarted, and the Jetson's panel service too: its strip
+changed), copy the notices once recorded (three now: cannot_read, check_pack,
+already_picked), and at the robot:
+a look with a card face down says 2.6's line; with the players set to 1, a pack taken down
+one card at a time shows pack 1, pick 1, 2, 3 and picks with the pool (3.1); NEW DRAFT
+tapped twice empties the strip, the next look being pack 1, pick 1 again (3.2); and for
+3.3, with the players at 8, LOOK again after taking the pick out says it already picked, a
+card covered by a hand is a doubt that goes once the hand does, and the same doubt twice
+goes on. Without the robot: 3.4's correction path. 1.7's enrollment and 2.3's ratings are [M], and
 so is copying the clips to the robot as more are recorded. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
@@ -1059,6 +1065,18 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       RDK X3 repo 5e51b3b, `robot_link` 9efced4.
 - [ ] 3.3 Singleton constraints fed back into recognition: exclude already-drafted
       cards from the candidate set, forbid duplicates within a pack.
+      **Built 2026-12-20, waiting on the robot**, wider than worded, from
+      Marco's question whether the draft should check rather than assume:
+      each pack known by its cards (singleton: a shared card is the same
+      pack), the players set on the panel until the first look, the pack
+      due back checked card by card, and a count, a card already drafted
+      or in another pack, or a pack back early or late made a doubt: no
+      pick, the reason on the panel, a notice said, and the same look
+      again confirms it (Marco's choice). Not hard filters as worded: a
+      doubt is shown, never acted on, since a conflict does not say which
+      read is wrong; but a card not read gets a second search among the
+      cards expected ([DESIGN 9](DESIGN.md#9-draft-state)). Jetson repo
+      9cc0e50 and 8bff0eb, RDK X3 repo 4929573, `robot_link` f232a37.
 - [ ] 3.4 Correction path: a "that's wrong" input (a touch panel button)
       that re-runs recognition or lets a human fix the pool.
 - [ ] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.
