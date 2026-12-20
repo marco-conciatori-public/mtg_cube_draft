@@ -38,7 +38,9 @@ picture, for the 103 cards recorded so far. Then, while the robot was off, 2.6's
 half and 3.1's draft state, which brought 3.2's count rule with it, and 3.2's new
 draft, two taps on the panel. Then 3.3, grown from Marco's question whether the draft
 should check rather than assume: each pack known by its cards, the players set on the
-panel, and whatever does not add up a doubt, which the same look again confirms.
+panel, and whatever does not add up a doubt, which the same look again confirms. All of it
+was deployed that night, and Marco's looks at the robot closed 2.6 and 3.1 to 3.3, after two
+fixes his first looks called for.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -126,19 +128,9 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** deployed on 2026-12-20 (Jetson repo 9ce3c36, RDK X3 repo 4929573, the three
-notices and 134 card clips copied). Marco's first looks at the robot: a card unread then read,
-a pack taken down one card at a time with one player, and two cards taken out at once (a
-doubt), all as meant. Two things found, both fixed since: the players' - kept showing 8 while
-parking (the taps waited behind the parking, then went through at once; Jetson repo 6388c34),
-and a card swapped in after the pick was taken out went by as the same pack again
-(`mtg_cube_draft` ae3bd0a). Deploy those, then at the robot:
-a look with a card face down says 2.6's line; with the players set to 1, a pack taken down
-one card at a time shows pack 1, pick 1, 2, 3 and picks with the pool (3.1); NEW DRAFT
-tapped twice empties the strip, the next look being pack 1, pick 1 again (3.2); and for
-3.3, with the players at 8, LOOK again after taking the pick out says it already picked, a
-card covered by a hand is a doubt that goes once the hand does, and the same doubt twice
-goes on. Without the robot: 3.4's correction path. 1.7's enrollment and 2.3's ratings are [M], and
+**Next action:** 3.4's correction path, without the robot. On the robot since 2026-12-20:
+Jetson repo 53e9741 (`mtg_cube_draft` b2fe7df), RDK X3 repo 4929573, the three notices and
+134 card clips. 1.7's enrollment and 2.3's ratings are [M], and
 so is copying the clips to the robot as more are recorded. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
@@ -1033,7 +1025,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
         restarted, the outline showed and the strip did not. The same session
         saw the new parking: "back about 19 cm" then parked, and "about 5 cm
         to its left" then parked.
-- [ ] 2.6 Refuse-to-guess path: instead of picking blind, the unreadable card
+- [x] 2.6 Refuse-to-guess path: instead of picking blind, the unreadable card
       outlined in red and a line on the panel saying so, spoken too once its
       one fixed clip is recorded.
       **Panel half built with 2.5** (2026-12-19): no pick, and the strip says
@@ -1046,10 +1038,12 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       (Jetson repo e7f7d46). Waiting on the next daily recording run (every
       key's quota was spent that day), the copy to the robot, and a look
       with a card face down heard at the robot.
+      **Done 2026-12-20**: recorded and copied, and heard at the robot on a
+      look with a card it could not read.
 
 ## Phase 3: draft state machine
 
-- [ ] 3.1 Track pool, pack number, pick number.
+- [x] 3.1 Track pool, pack number, pick number.
       **Built 2026-12-20, waiting on a draft seen at the robot**:
       `runtime/draft_state.py` places every whole-mat look by its card
       count (the same = that pack again, fewer = the next pick, more = a
@@ -1058,7 +1052,10 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       pick 3" above the pick. A new draft at every entering of the
       sub-mode (Marco, 2026-12-20). Jetson repo b693449, `robot_link`
       35b3ff5 ([DESIGN 9](DESIGN.md#9-draft-state)).
-- [ ] 3.2 Pack boundary inference from card count (`count > previous_count`
+      **Done 2026-12-20**: at the robot, with one player set (3.3), a
+      pack taken down a card at a time went pick 1, 2, 3 with the pool
+      growing by each pick.
+- [x] 3.2 Pack boundary inference from card count (`count > previous_count`
       means a new pack), plus an explicit long-press for "new draft".
       **The count rule came with 3.1** (2026-12-20). **The new draft is
       built, waiting on the robot** (2026-12-20): two taps on NEW DRAFT, at
@@ -1066,7 +1063,9 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       choice: the panel's own way of confirming, [DESIGN 9](DESIGN.md#9-draft-state)).
       Entering the sub-mode still starts one as well. Jetson repo c997feb,
       RDK X3 repo 5e51b3b, `robot_link` 9efced4.
-- [ ] 3.3 Singleton constraints fed back into recognition: exclude already-drafted
+      **Done 2026-12-20**: NEW DRAFT tapped twice at the robot emptied
+      the pool, the next look placed from scratch.
+- [x] 3.3 Singleton constraints fed back into recognition: exclude already-drafted
       cards from the candidate set, forbid duplicates within a pack.
       **Built 2026-12-20, waiting on the robot**, wider than worded, from
       Marco's question whether the draft should check rather than assume:
@@ -1083,6 +1082,11 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       Deployed 2026-12-20; the first tests found a card swapped into the
       pack on the mat going by unseen, and the players not following the
       taps while parking: fixed in ae3bd0a and Jetson repo 6388c34.
+      **Done 2026-12-20**, with those deployed (Jetson repo 53e9741): at
+      the robot, with eight players LOOK again after taking the pick out
+      said it already picked; a card covered, a card of the pool put back
+      and a pack short of a new one's count were doubts; the same doubt
+      twice went on; and the players followed the taps while parking.
 - [ ] 3.4 Correction path: a "that's wrong" input (a touch panel button)
       that re-runs recognition or lets a human fix the pool.
 - [ ] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.
