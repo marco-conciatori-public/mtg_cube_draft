@@ -1207,12 +1207,26 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 
 ## Phase 5: arm pointing
 
-- [ ] 5.1 Hand-eye calibration: camera to arm base transform. The ArUco mat
-      already supplies real-world millimetre coordinates.
-- [ ] 5.2 Point at the chosen card, keeping the panel and the voice as the
-      authoritative signal.
-- [ ] 5.3 Accuracy check: cards sit ~7cm apart, so the point needs to be
-      unambiguous at that spacing.
+Optional, and last: theatre on top of the panel and the voice, which stay the authoritative
+signal ([DESIGN 7](DESIGN.md#7-signalling-the-pick)). **Reworded 2026-12-20** (Marco): from
+the table's edge the arm cannot reach over the mat
+([DESIGN 2.2](DESIGN.md#22-why-not-ocr-as-the-primary-recogniser)), so it points from where the
+robot stands, and it aims by what the camera sees rather than by a calibration. The tasks
+were: 5.1 hand-eye calibration (the camera to the arm's base), 5.2 point at the chosen card,
+5.3 an accuracy check at the cards' ~7 cm spacing.
+
+- [ ] 5.1 **Aim by feedback.** The camera looks along the arm's last link, so pointing at a
+      card is bringing it to the centre of the frame. A first move from where the card sat in
+      the look's frame, then the base turn and the tilt corrected from each frame's markers
+      until the card's centre is at the frame's centre. On the pinhole model every card keeps
+      at least two markers in view when aimed at. A hand-eye calibration only if feedback
+      proves too slow or unsteady. Each correction is a command from the Jetson to the RDK X3.
+- [ ] 5.2 Point at the pick once it is on the panel and spoken, and go back to the drafting
+      pose before the next look.
+- [ ] 5.3 **Can a person tell which card it points at?** Columns are 7 to 10 degrees apart in
+      the base turn, rows only 6.5 to 9 in the tilt, and depth along a pointing gesture is
+      what people read worst. **[M]**: people at the table name the card it points at. If the
+      rows do not read, it can still point out the column and leave the rest to the panel.
 
 ---
 

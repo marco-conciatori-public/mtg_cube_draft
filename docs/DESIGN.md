@@ -609,11 +609,11 @@ proposed a script that moves the arm until the camera sees what it saw last
 time. Two things argue against it: the arm cannot undo a base offset (of its
 five joints only the base turn moves the camera sideways, and it turns the view
 with it), and nothing needs the old view back. Pointing in phase 5 included:
-the mat's position relative to the arm's base is the joint angles plus the
-markers in the frame, worked out at every look, which is how this analysis
-placed it. The once-only calibration is the camera on the arm (PLAN 5.1), not
-the parking. What the parking does need is guidance: PLAN 1.5 puts it on the
-touch panel when the sub-mode is entered.
+it aims by what each frame shows ([7](#7-signalling-the-pick)), not by a
+stored view, and the mat's position relative to the arm's base, if anything
+needs it, is the joint angles plus the markers in the frame, worked out at
+every look, which is how this analysis placed it. What the parking does need
+is guidance: PLAN 1.5 puts it on the touch panel when the sub-mode is entered.
 
 **The parking guidance as built (1.5, `runtime/parking.py`).** The measure
 is room: the share of the frame between the mat's printed field and each edge
@@ -1080,9 +1080,27 @@ Priority order, since 2026-12-13 (Marco):
    app instead of the speaker when the last voice request came from the
    app (`last_voice_source`), so after such a request the picks would go
    there too. Not fixed: the drafting does not use the app.
-3. **Point with the arm.** Added last, as theatre. Needs hand-eye calibration
-   plus enough accuracy to disambiguate cards ~7cm apart, which a hobby 6-DOF
-   arm will fight. If the point is a few cm off, the panel still resolves it.
+3. **Point with the arm.** Added last, as theatre: if the point is a few cm
+   off, the panel and the voice still resolve it. **Since 2026-12-20**
+   (Marco) it points from where the robot stands, since from the table's
+   edge the arm cannot reach over the mat
+   ([2.2](#22-why-not-ocr-as-the-primary-recogniser)). That is enough: the
+   camera looks along the arm's last link ([4](#4-physical-setup)), so
+   pointing at a card is bringing that card to the centre of the frame, and
+   every frame says how far off it is, through the mat's markers, as every
+   look does. So it aims by feedback: a first move from where the card sat in
+   the look's frame, then the base turn and the tilt corrected until the
+   card's centre sits at the frame's centre. The first plan needed a hand-eye
+   calibration and enough accuracy from the arm to tell cards ~7cm apart,
+   which a hobby arm would fight; feedback absorbs the arm's slop and needs no
+   calibration. On the pinhole model of [4](#4-physical-setup) every card
+   keeps at least two markers in view when aimed at, the outer cards of the
+   near and middle rows exactly two. What is left to find out is **whether a
+   person can read it**: neighbouring columns are 7 to 10 degrees apart in the
+   base turn, which should read, but rows only 6.5 to 9 degrees apart in the
+   tilt, and depth along a pointing gesture is what people read worst. Each
+   correction is a command from the Jetson, which sees, to the RDK X3, which
+   moves the arm ([10](#10-repository-layout-and-integration)).
 
 **If a card cannot be matched confidently even after a second look, say so**
 rather than guessing: outlined in red on the panel, with a line saying it cannot
@@ -1727,7 +1745,8 @@ What stands:
   about 4/3 taller than wide, and the camera's tilt that fit gives agrees with
   the arm's joint angles. If so, a mode that keeps the sensor's 4:3 field (its
   full 4656x3496, say) would show about a third more vertically, which is free
-  room in the frame, and phase 5's calibration has to model the stretch. The
+  room in the frame, and anything that turns pixels into angles, such as
+  phase 5's first aiming move, has to model the stretch. The
   check is a photograph of the mat at each mode, with no arm motion, comparing
   the fitted focal lengths.
 - ~~What Python version does the Jetson repo target?~~ **Answered December
