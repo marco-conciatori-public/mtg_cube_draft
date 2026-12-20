@@ -363,6 +363,24 @@ def test_a_pack_not_back_when_due_leaves_the_players_to_the_pack_that_comes_back
 # ---------------------------------------------------------------------------------------------- the rest
 
 
+def test_one_player_more_or_fewer_stays_within_the_table_s_bounds():
+    draft = DraftState(pack_size=15, players=2)
+    assert draft.change_players(-1) == 1
+    assert draft.change_players(-1) == 1
+    draft.set_players(16)
+    assert draft.change_players(1) == 16
+
+
+def test_one_player_more_while_the_number_is_not_known_counts_from_the_last_known():
+    draft = DraftState(pack_size=15, players=8)
+    table = Table(players=10)
+    play(draft, table, picks=8)
+    draft.see(table.in_front())
+    draft.see(table.in_front())
+    assert draft.players is None
+    assert draft.change_players(1) == 9
+
+
 def test_what_cannot_be_a_draft_is_refused():
     draft = DraftState(pack_size=15)
     with pytest.raises(ValueError, match='No pack to pick from'):

@@ -146,6 +146,8 @@ class DraftState:
             raise ValueError(f'A pack has at least one card, got pack_size {pack_size}.')
         self.pack_size = pack_size
         self.players: int | None = None
+        # The last number known, for one more or fewer while it is not known.
+        self._players_known = 1
         if players is not None:
             self.set_players(players)
         self.pool: list[str] = []
@@ -172,7 +174,15 @@ class DraftState:
     def set_players(self, players: int) -> None:
         if not 1 <= players <= MAX_PLAYERS:
             raise ValueError(f'The players go from 1 to {MAX_PLAYERS}, got {players}.')
-        self.players = players
+        self.players = self._players_known = players
+
+    def change_players(self, change: int) -> int:
+        """One player more or fewer (the panel's + and -), kept from 1 to ``MAX_PLAYERS``; while the
+        number is not known, from the last one that was. The number now."""
+        base = self.players if self.players is not None else self._players_known
+        self.set_players(min(MAX_PLAYERS, max(1, base + change)))
+
+        return self.players
 
     @property
     def started(self) -> bool:
@@ -223,7 +233,7 @@ class DraftState:
 
         self._doubt = None
         if judgement.players is not None:
-            self.players = judgement.players
+            self.set_players(judgement.players)
         if doubt is not None and DOUBT_NOT_BACK in doubt.kinds:
             # more players than were set: the pack due back says how many when it comes
             self.players = None
