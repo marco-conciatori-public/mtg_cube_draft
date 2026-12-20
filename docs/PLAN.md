@@ -50,7 +50,9 @@ taken out of a pack with no pick going by unwarned with one player, fixed at onc
 entering resumes the last draft if it has picks left and changed within 3 hours.
 4.1 the same day, on the PC: CubeCobra's draftbot is a small network with public weights,
 which cut down to the cube runs in numpy in 0.1 ms, so phase 4 needs no new dependency on
-the robot ([DESIGN 8](DESIGN.md#8-pick-engine)).
+the robot ([DESIGN 8](DESIGN.md#8-pick-engine)). Then 4.2: it is a pick engine, chosen in
+config, with its weights built on the PC and kept out of git; the pick order stays the
+default until 4.3.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -71,7 +73,9 @@ it gives the same cards as on the PC, in 8 to 13 s for a full pack of 15, and
 since 1.2 it is deployed there as a submodule of the Jetson repo. Since 1.4 the
 Jetson app drives it in the drafting sub-mode (`card_drafting/` in the Jetson
 repo), after the library's own focus sweep (`runtime/focus_sweep.py`).
-428 tests passing, including a round trip
+Since 4.2, `offline/build_draft_model.py` writes CubeCobra's draftbot cut down to the cube,
+`data/cube/draft_model.npz`, for `runtime/draft_model.py`.
+566 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -152,8 +156,8 @@ repo d0d5792 (`mtg_cube_draft` 4b4dafb), RDK X3 repo 4db55d2.
   jetson@192.168.1.6:GIT/voice_robot_interaction/mtg_cube_draft/data/drafts data/`,
   and check that `log.jsonl` and the `look_NNNN.jpg` there match the looks.
 
-Without the robot: 4.2, CubeCobra's draftbot as a `PickEngine`, once Marco settles where its
-weights live (4.2). 1.7's enrollment and 2.3's ratings are [M], and
+Without the robot: 4.3, the draftbot against the pick order on the drafts recorded since 3.5,
+once some are copied to the PC. 1.7's enrollment and 2.3's ratings are [M], and
 so is copying the clips to the robot as more are recorded. Entering the sub-mode
 still passes through the
 vision sub-mode, with the robot's wheels on the table
@@ -1163,17 +1167,27 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       simulated drafts it stays in its colours more than `PickOrder` does with
       no bonus of its own ([DESIGN 8](DESIGN.md#8-pick-engine)). The spike's
       scripts were not kept; 4.2 builds the real ones.
-- [ ] 4.2 Implement it behind the phase 2.1 interface.
-      Shape from 4.1 ([DESIGN 8](DESIGN.md#8-pick-engine)): an `offline/` script
-      downloads the served version's `encoder` and `draft_decoder` (about 160 MB,
-      the PC only), checks them against the bundle's `parity.json`, and keeps the
-      cube's rows and columns, rebuilt with the hash database when the cube
-      rotates; a `runtime/` engine runs the forward pass in numpy and takes the
-      pack's card with the highest logit. Open: where the cut-down weights live
-      (committed, or `data/` and `scp`ed like the hash database), and what a card
-      the model does not know gets after a rotation.
+- [x] 4.2 Implement it behind the phase 2.1 interface.
+      **Done 2026-12-20, on the PC**: `runtime/draft_model.py` (`DraftModel`),
+      chosen by `engine` in `configs/pick_engine.toml`, still `pick_order`; and
+      `offline/build_draft_model.py`, which downloads the served version into
+      `data/draft_model/<version>/`, refuses a graph it does not recognise or a
+      model off its `parity.json`, and writes `data/cube/draft_model.npz`.
+      Marco's two calls ([DESIGN 8](DESIGN.md#8-pick-engine)): the weights stay
+      out of git, copied to the robot like the hash database; and a card the
+      model does not know is scored from its pick-order rating, placed on the
+      model's scale by its percentile among the known cards of its colours,
+      which measured meaningful (94% of picks kept, 88% ranked last), though a
+      brand-new card's CubeCobra Elo says little, so a rating by hand is what
+      makes it count. Built for the current cube: 540 of 540 cards known,
+      3.6 MB, 0.1 ms a pick.
 - [ ] 4.3 Compare against the static list on recorded packs before switching the
-      default.
+      default. The drafts 3.5 keeps (`data/drafts`, each look's cards and pool)
+      are the recorded packs. Switching is then: `engine = "draft_model"`, the
+      Jetson app building its engine with `pick_engine.from_config()` instead of
+      `PickOrder.from_config()`, `draft_model.npz` copied into the submodule's
+      `data/cube/`, and that copy added to `docs/jetson_setup.md` in the Jetson
+      repo beside the hash database's.
 
 ## Phase 5: arm pointing
 

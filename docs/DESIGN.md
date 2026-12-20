@@ -1100,6 +1100,40 @@ it runs in numpy.** Easier than any option above, so the lighter-weight alternat
   `RyanSaxe/MagicDraftBot` and `madrury/mtg-draftbot`: not worth evaluating, since nothing they
   could offer beats a model trained on CubeCobra's own cube drafts that already runs locally.
 
+**As built (4.2):** `runtime/draft_model.py`, `DraftModel`, beside `PickOrder`; which of the two
+picks is `engine` in `configs/pick_engine.toml` (`pick_engine.from_config`), the pick order until
+4.3. `offline/build_draft_model.py` writes its file.
+
+- **The weights stay out of git** (Marco, 2026-12-20): CubeCobra states no licence for them and
+  this repository is public. The builder writes `data/cube/draft_model.npz`, which is copied to
+  the robot as the hash database is, and rebuilt with it when the cube rotates; it keeps
+  CubeCobra's download, about 160 MB a version, in `data/draft_model/<version>/`, so a rebuild
+  for a new cube list downloads nothing until CubeCobra serves a new model.
+- **The builder trusts nothing it has not checked.** It reads the graph node by node and refuses
+  anything but dense layers with a bias and ReLU or a bias alone, refuses quantized or short
+  weights, and refuses a model more than 0.02 off its own `parity.json`; the version served in
+  December 2026 is 0.007 off. A network CubeCobra reshapes fails the build, rather than making
+  a file that picks nonsense.
+- **A card the model does not know is scored from its rating** in the pick order, the rule
+  Marco chose over CubeCobra's (ranked last), on the condition that Elo and the model's score
+  could be compared meaningfully. They cannot be compared as they stand: Elo is one number per
+  card, the logit moves with the pool. A rating can be placed on the model's scale by its
+  percentile, though, and where matters. Tested by pretending a known card unknown, each card of
+  each pack in turn, over the 1,800 picks of 40 simulated drafts: placed by its percentile among
+  the whole cube, the pick stayed the model's own 89% of the time, no better than ranked last
+  (88%), because the logit follows the pool's colours and the cube-wide percentile ignores them. Placed among the known cards of its own
+  colour identity, it stayed 94%, and when the card was the model's pick it was still picked 64%
+  of the time, against 25% and never. So that is the rule, with the cards sharing a colour
+  standing in when fewer than 9 share the identity (most colour pairs in a cube).
+- **What that rule cannot fix is a new card's Elo.** CubeCobra starts a card at 1200, in the
+  bottom 2% of this cube, and moves it by about one point per pick it is in. The cube's 2026
+  cards have 600 to 2,400 picks behind them against a median of 70,000, and sit at Elo ranks 420
+  to 540 of 540 where the model puts them at 250 to 450. A card the model does not know is
+  newer still, so its Elo will place it near the bottom of its colours, close to what ranking it
+  last would. The rule earns its keep with a rating someone gives the card by hand in the pick
+  order, which 2.3's ratings will be. A card neither the model nor the pick order knows comes
+  last.
+
 ## 9. Draft state
 
 The robot tracks pool, pack number and pick number. A single misrecognition
