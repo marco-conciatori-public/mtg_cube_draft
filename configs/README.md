@@ -22,10 +22,10 @@ recogniser and later by the robot, so that what the PC scores is what the robot 
 those scripts names it in its own config as `recogniser_config`. Tuning recognition (task
 0.10) means editing this file and rerunning `score_photos.py`.
 
-`parking.toml`, `focus_sweep.toml`, `pick_engine.toml`, `card_clips.toml` and
-`draft_state.toml` are the same kind: parameters of a `runtime/` module (the parking
-guidance, the focus sweep, the pick engine, the spoken card clips, the draft state) that the
-robot reads, with no script of their own.
+`parking.toml`, `focus_sweep.toml`, `pick_engine.toml`, `card_clips.toml`,
+`draft_state.toml` and `draft_log.toml` are the same kind: parameters of a `runtime/` module
+(the parking guidance, the focus sweep, the pick engine, the spoken card clips, the draft
+state, the drafts kept on disk) that the robot reads, with no script of their own.
 
 ## Generated artifacts
 

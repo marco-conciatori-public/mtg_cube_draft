@@ -1,5 +1,7 @@
 """The draft as the robot has seen it: placed by the count, checked by the cards, doubted if they disagree."""
 
+import json
+
 import pytest
 
 from mtg_cube_draft.runtime.draft_state import (
@@ -584,3 +586,85 @@ def test_the_shipped_config_is_a_fifteen_card_pack_at_a_table_of_eight():
     draft = DraftState.from_config()
     assert (draft.pack_size, draft.players) == (15, 8)
     assert DraftState.from_config(players=3).players == 3
+
+
+# ---------------------------------------------------------------------------------------------- kept on disk
+
+
+def kept(draft: DraftState) -> DraftState:
+    """The draft written as the robot keeps it and read back."""
+    return DraftState.from_dict(json.loads(json.dumps(draft.to_dict())))
+
+
+def full_draft(players: int = 8) -> DraftState:
+    draft = DraftState(pack_size=15, players=players)
+    for round_number in (1, 2, 3):
+        play(draft, Table(players=players, round_number=round_number), picks=15)
+    return draft
+
+
+def test_a_draft_read_back_is_the_draft_kept_and_goes_on_alike():
+    """With all it can hold: a card it could not read, a doubt not confirmed yet, a pack with no pick, and the
+    looks UNDO can take back."""
+    draft = DraftState(pack_size=15, players=8)
+    table = Table(players=8)
+    play(draft, table, picks=3)
+    draft.see(table.in_front()[:-1], unread=1)
+    draft.choose(None)
+    assert draft.see([*without(table.in_front(), 'r1s3c0'), 'r1s0c0']).doubt is not None  # a drafted card
+
+    restored = kept(draft)
+
+    assert vars(restored) == vars(draft)
+    later = without(table.in_front(), 'r1s3c0')
+    assert restored.see(later) == draft.see(later)
+    assert restored.undo() == draft.undo() and restored.undo() == draft.undo()
+    assert vars(restored) == vars(draft)
+
+
+def test_a_whole_draft_kept_is_small_enough_to_write_after_every_look():
+    """The looks UNDO can take back make it grow with the square of the picks: under a megabyte at the end of
+    three rounds, with oracle ids as long as Scryfall's."""
+    draft = DraftState(pack_size=15, players=8)
+    for round_number in (1, 2, 3):
+        table = Table(players=8, round_number=round_number)
+        long_ids = [[f'{card}-0000-0000-0000-000000000000'[:36] for card in cards] for cards in table.packs]
+        table.packs = long_ids
+        play(draft, table, picks=15)
+    assert len(json.dumps(draft.to_dict())) < 1_000_000
+
+
+def test_a_draft_kept_in_another_format_or_not_whole_is_not_read():
+    data = DraftState(pack_size=15, players=8).to_dict()
+    with pytest.raises(ValueError, match='format 0'):
+        DraftState.from_dict({**data, 'format': 0})
+    with pytest.raises(ValueError, match='without all of its parts'):
+        DraftState.from_dict({key: value for key, value in data.items() if key != '_sightings'})
+    with pytest.raises(ValueError):
+        DraftState.from_dict([])
+
+
+def test_every_field_of_a_draft_is_kept():
+    """A field added to DraftState and not to what is kept would be lost on a resume: a new format then."""
+    draft = DraftState(pack_size=15, players=8)
+    draft.extra = 1
+    with pytest.raises(ValueError, match='other fields'):
+        draft.to_dict()
+
+
+# ---------------------------------------------------------------------------------------------- over
+
+
+def test_a_draft_is_over_once_the_last_round_s_pack_is_down_to_its_last_card():
+    draft = full_draft()
+    assert draft.finished and draft.pick_number == 15 and len(draft.drafted) == 45
+    unfinished = DraftState(pack_size=15, players=8)
+    play(unfinished, Table(players=8), picks=15)
+    assert not unfinished.finished  # the last card of round 1, not 3
+    assert not DraftState(pack_size=15, players=8).finished
+
+
+def test_the_rounds_come_from_the_config():
+    assert DraftState.from_config().rounds == 3
+    with pytest.raises(ValueError):
+        DraftState(pack_size=15, rounds=0)

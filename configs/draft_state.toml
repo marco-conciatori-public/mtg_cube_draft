@@ -10,3 +10,7 @@ pack_size = 15
 # robot then keeps that one until its app restarts. It says which pack is due back: the one the
 # robot had this many picks before. 1 is the test of taking one pack down a card at a time.
 players = 8
+
+# The rounds of packs, each player opening one in each: the draft is over once the last round's
+# pack is down to its last card, and a draft over is never resumed (runtime/draft_log.py, PLAN 3.5).
+rounds = 3

@@ -40,6 +40,10 @@ last look placed, for one the robot went on with wrongly, a doubt confirmed by m
 noticed as the pick is said, with the pack still on the mat, so the table puts it right and looks
 again; taken back again, the look before goes too (Marco, 2026-12-20).
 
+**A draft is kept on disk** (PLAN 3.5, ``runtime/draft_log.py``) as ``to_dict`` writes it, the
+looks UNDO can take back included, and read back with ``from_dict``, so that it goes on after a
+crash as it was, not as the looks replayed through a library fixed since would place it.
+
 Cards are oracle ids, as everywhere the pick engine is concerned (``runtime/pick_engine.py``).
 Board-agnostic: the Jetson's drafting keeps one for as long as the drafting sub-mode is on, and a
 new one, an empty draft, each time it is entered and when NEW DRAFT is asked for (Marco,
@@ -48,6 +52,7 @@ new one, an empty draft, each time it is entered and when NEW DRAFT is asked for
 """
 
 import copy
+import dataclasses
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -77,6 +82,10 @@ _AGAIN = 'again'
 _TAKEN = 'taken'
 _NEXT = 'next'
 _NEW_ROUND = 'new round'
+
+# What to_dict writes, and from_dict reads back: a new number whenever that changes, so that a draft
+# kept by another version is started afresh rather than misread.
+_FORMAT = 1
 
 
 @dataclass(frozen=True)
@@ -146,15 +155,19 @@ class _Judgement:
 
 
 class DraftState:
-    def __init__(self, pack_size: int, players: int | None = None):
+    def __init__(self, pack_size: int, players: int | None = None, rounds: int = 3):
         """
         :param pack_size: the cards in a full pack, where a round of packs starts.
         :param players: at the table, the robot included. None for not known: the first pack back
             then says how many.
+        :param rounds: of packs, each player opening one in each: what ``finished`` goes by.
         """
         if pack_size < 1:
             raise ValueError(f'A pack has at least one card, got pack_size {pack_size}.')
+        if rounds < 1:
+            raise ValueError(f'A draft has at least one round, got rounds {rounds}.')
         self.pack_size = pack_size
+        self.rounds = rounds
         self.players: int | None = None
         # The last number known, for one more or fewer while it is not known.
         self._players_known = 1
@@ -181,7 +194,11 @@ class DraftState:
         """:param players: in place of the config's, such as the number the table set last."""
         parameters = load_parameters(path)
 
-        return cls(pack_size=parameters['pack_size'], players=players or parameters['players'])
+        return cls(
+            pack_size=parameters['pack_size'],
+            players=players or parameters['players'],
+            rounds=parameters['rounds'],
+        )
 
     def set_players(self, players: int) -> None:
         if not 1 <= players <= MAX_PLAYERS:
@@ -200,6 +217,16 @@ class DraftState:
     def started(self) -> bool:
         """Whether a look has been placed in this draft."""
         return bool(self._sightings)
+
+    @property
+    def finished(self) -> bool:
+        """Whether the robot has had its last pick: the last round's pack placed at its last card."""
+        return self.pack_number >= self.rounds and bool(self._sightings) and self._sightings[-1].count == 1
+
+    @property
+    def pick_number(self) -> int | None:
+        """The pick the pack last placed was at."""
+        return self._sightings[-1].pick_number if self._sightings else None
 
     @property
     def count(self) -> int | None:
@@ -243,7 +270,7 @@ class DraftState:
                 doubt=doubt,
             )
 
-        before = copy.deepcopy({name: value for name, value in vars(self).items() if name != '_history'})
+        before = copy.deepcopy(self._fields())
         self._doubt = None
         if judgement.players is not None:
             self.set_players(judgement.players)
@@ -271,6 +298,36 @@ class DraftState:
         self._choosing = False
 
         return position
+
+    def to_dict(self) -> dict[str, Any]:
+        """The whole draft as JSON can hold it, the looks UNDO can take back included (PLAN 3.5)."""
+        return {
+            'format': _FORMAT,
+            **_encode_fields(self._fields()),
+            'history': [
+                {'before': _encode_fields(before), 'position': _encode_position(position)}
+                for before, position in self._history
+            ],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> 'DraftState':
+        """A draft as ``to_dict`` wrote it. ValueError for one written in another format, or not whole."""
+        if not isinstance(data, dict) or data.get('format') != _FORMAT:
+            found = data.get('format') if isinstance(data, dict) else type(data).__name__
+            raise ValueError(f'A draft kept in format {found}, not {_FORMAT}.')
+        draft = cls.__new__(cls)
+        try:
+            vars(draft).update(_decode_fields(data))
+            draft._history = [
+                (_decode_fields(entry['before']), _decode_position(entry['position']))
+                for entry in data['history']
+            ]
+        except (KeyError, TypeError) as error:
+            missing = f'{type(error).__name__} {error}'
+            raise ValueError(f'A draft kept without all of its parts: {missing}') from error
+
+        return draft
 
     def choose(self, oracle_id: str | None) -> None:
         """The pick made from the pack last placed, None for none: it replaces the pack's pick before."""
@@ -423,6 +480,10 @@ class DraftState:
             None,
         )
 
+    def _fields(self) -> dict[str, Any]:
+        """Everything the draft is, but the looks UNDO can take back: what one of them restores."""
+        return {name: value for name, value in vars(self).items() if name != '_history'}
+
     def _last_sighting(self, pack: int) -> _Sighting:
         return next(sighting for sighting in reversed(self._sightings) if sighting.pack == pack)
 
@@ -500,6 +561,76 @@ class DraftState:
             self.pool.append(pick)
         else:
             self.unpicked += 1
+
+
+# Every field of a draft but its history, as format 1 has them: one more, or one fewer, is a new format.
+_FIELDS = (
+    'pack_size',
+    'rounds',
+    'players',
+    '_players_known',
+    'pool',
+    'pack_number',
+    'unpicked',
+    '_round_size',
+    '_sightings',
+    '_pack_of',
+    '_packs',
+    '_doubt',
+    '_choosing',
+)
+
+
+def _encode_fields(fields: dict[str, Any]) -> dict[str, Any]:
+    if set(fields) != set(_FIELDS):
+        raise ValueError(f'The draft has other fields than format {_FORMAT} keeps: {sorted(fields)}.')
+    encoded = dict(fields)
+    encoded['pool'] = list(fields['pool'])
+    encoded['_sightings'] = [
+        {**dataclasses.asdict(sighting), 'cards': sorted(sighting.cards)} for sighting in fields['_sightings']
+    ]
+    encoded['_pack_of'] = dict(fields['_pack_of'])
+    encoded['_doubt'] = _encode_doubt(fields['_doubt'])
+
+    return encoded
+
+
+def _decode_fields(data: dict[str, Any]) -> dict[str, Any]:
+    fields = {name: data[name] for name in _FIELDS}
+    fields['pool'] = list(data['pool'])
+    fields['_sightings'] = [
+        _Sighting(**{**sighting, 'cards': set(sighting['cards'])}) for sighting in data['_sightings']
+    ]
+    fields['_pack_of'] = dict(data['_pack_of'])
+    fields['_doubt'] = _decode_doubt(data['_doubt'])
+
+    return fields
+
+
+def _encode_doubt(doubt: Doubt | None) -> dict[str, Any] | None:
+    if doubt is None:
+        return None
+
+    return {'kinds': list(doubt.kinds), 'text': doubt.text, 'suspects': sorted(doubt.suspects)}
+
+
+def _decode_doubt(data: dict[str, Any] | None) -> Doubt | None:
+    if data is None:
+        return None
+
+    return Doubt(kinds=tuple(data['kinds']), text=data['text'], suspects=frozenset(data['suspects']))
+
+
+def _encode_position(position: Position) -> dict[str, Any]:
+    return {
+        **{field.name: getattr(position, field.name) for field in dataclasses.fields(position)},
+        'pool': list(position.pool),
+        'doubt': _encode_doubt(position.doubt),
+    }
+
+
+def _decode_position(data: dict[str, Any]) -> Position:
+    return Position(**{**data, 'pool': tuple(data['pool']), 'doubt': _decode_doubt(data['doubt'])})
 
 
 def _cards(count: int) -> str:

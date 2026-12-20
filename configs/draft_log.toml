@@ -1,0 +1,19 @@
+# The drafts kept on disk (mtg_cube_draft/runtime/draft_log.py, PLAN 3.5, DESIGN.md section 9).
+# Not a script config: the robot's drafting reads it, and the tests on the PC.
+
+# Where each draft's numbered folder goes, relative to the project root (data/ is gitignored). On
+# the Jetson that is inside this repo's submodule; copy a draft to the PC with scp to go over it.
+folder = "data/drafts"
+
+# Entering the drafting sub-mode goes on with the last draft if it still has picks left and its last
+# change is at most this many hours old (Marco, 2026-12-20): a crash, a power cut, or leaving and
+# coming back the same evening resume it, and a test on another day starts afresh.
+resume_hours = 3.0
+
+# The draft folders kept: the oldest go as a new draft starts. Each look's capture is about 2.5 MB,
+# so a draft is about 150 MB. 0 keeps every one.
+keep_drafts = 20
+
+# JPEG quality of each look's capture, kept at full resolution so that the recogniser can be run on
+# it again on the PC.
+capture_quality = 95
