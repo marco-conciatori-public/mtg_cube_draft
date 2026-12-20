@@ -10,8 +10,8 @@ folder = "data/drafts"
 # coming back the same evening resume it, and a test on another day starts afresh.
 resume_hours = 3.0
 
-# The draft folders kept: the oldest go as a new draft starts. Each look's capture is about 2.5 MB,
-# so a draft is about 150 MB. 0 keeps every one.
+# The draft folders kept: the oldest go as a new draft starts. Each look's capture is about 1 MB,
+# so a draft of about 60 looks is about 60 MB. 0 keeps every one.
 keep_drafts = 20
 
 # JPEG quality of each look's capture, kept at full resolution so that the recogniser can be run on

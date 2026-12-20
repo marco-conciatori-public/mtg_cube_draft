@@ -928,7 +928,8 @@ Priority order, since 2026-12-13 (Marco):
    **The debugging numbers are not on the panel.** Each card's name, distance
    and margin were first meant to go on the overlay, but a card is about
    13x18 mm on the glass, too small for them. They go in the draft log with
-   each capture instead (PLAN 3.5), read from the PC over SSH.
+   each capture instead (PLAN 3.5, [9](#9-draft-state)), read from the PC
+   over SSH.
 2. **Say the card name out loud**, from a clip recorded ahead for each card and
    played over the existing audio bridge. Live TTS does not fit the free tier's
    quota ([13](#13-open-questions)), so Marco records the clips a few at a time.
@@ -1084,11 +1085,51 @@ comes from the count, not from counting looks: a round starts at
 count, and each pick has one card fewer. A pack that went by unseen does
 not shift the numbers after it.
 
-**A new draft starts each time the sub-mode is entered** (Marco,
-2026-12-20), until 3.5 keeps the draft on disk and entering can restore
-it. That suits testing, and leaving the sub-mode mid-draft is rare. The
-RDK X3 resending the sub-mode's state on a reconnection does not start
-one, since the Jetson acts only on a change of state.
+**The draft is kept on disk, and entering resumes it** (3.5, Marco,
+2026-12-20). Until 3.5 a new draft started at every entering, which
+suited testing, but a crash, a power cut or a flat battery lost the
+draft. Now each draft is a numbered folder in `data/drafts`
+(`runtime/draft_log.py`, `configs/draft_log.toml`) with its state after
+every change. Entering goes on with the last one if it still has picks
+left and its last change is at most 3 hours old: a crash, or leaving and
+coming back the same evening, resumes it, and a test on another day
+starts afresh. A draft is over once the last round's pack is placed at
+its last card (`rounds`, 3, in `configs/draft_state.toml`). NEW DRAFT
+ends a draft for good, so a crash right after it does not bring the old
+one back. Until the next look the panel says "Resumed" under the pack and
+pick the draft stood at, with the cards drafted, and NEW DRAFT right
+below is the way out for a table that wanted a new one. Resuming only
+after a crash was the other way offered. But restarting the RDK X3's app
+takes the robot out of the sub-mode, which looks like leaving on purpose,
+and is harder to tell from it than an unfinished draft is to check. The
+RDK X3 resending the sub-mode's state on a reconnection resumes nothing,
+since the Jetson acts only on a change of state.
+
+The state is kept whole, the looks UNDO can take back included: 879 kB at
+the end of a draft, 17 ms to write on the PC. It goes to a file of its own
+first and is then put in place, so a power cut midway leaves the one
+before whole. It is read back as it was kept, not rebuilt by replaying
+the looks. The fix to one player's count above shows why: a library fixed
+since can place a look otherwise than the table saw it placed. A state
+kept in another format starts a new draft, and the robot's log says why.
+The folders are numbered rather than named by the time alone, since the
+Jetson's clock may be behind after a power cut. For the same reason, a
+last change later than now counts as recent.
+
+The same folder holds the log that 1.6 sent the debugging numbers to
+([7](#7-signalling-the-pick)). Each look gets a line with:
+
+- every card's name, oracle id, distance, margin, runner-up and place;
+- the best guess at each card it could not read;
+- the focus, the cards the second chance was given, and what the draft
+  made of the look.
+
+Each look also keeps its photograph at full resolution: JPEG at 95, about
+1 MB, so a draft is about 60 MB. It is written once the panel has the
+look, so that it does not delay it, and the robot's own log names it.
+UNDO, NEW DRAFT, the players, leaving and resuming get a line too. The
+oldest of 20 drafts go as a new one starts. A disk that fails is said in
+the log, and the drafting goes on with the draft in memory.
 
 **A new draft can also be asked for, with two taps** (3.2, Marco,
 2026-12-20): NEW DRAFT at the foot of the panel's drafting strip, away
