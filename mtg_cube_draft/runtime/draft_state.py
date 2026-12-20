@@ -22,9 +22,12 @@ pick made again, from the same pool, replacing the one before: one pack never gi
 pick joins the pool when the next pack is seen, so a look of the same pack that could not pick (a
 card it cannot read) leaves the pack with no pick, as the panel says.
 
-**What does not add up is a doubt** (``Doubt``): a count other than the one due, a card already
-drafted or seen in another pack, a card the pack did not have when last seen, a pack back after a
-number of picks other than the players, or one not back when due. A doubted look is not placed:
+**What does not add up is a doubt** (``Doubt``): a count other than the one due (more cards than
+the same pack had included), a card already drafted or seen in another pack, a card the pack did
+not have when last seen (looked at again, its pick taken out, or back), a pack back after a
+number of picks other than the players, or one not back when due. A card swapped into the pack
+on the mat looks like a name misread before and read right now: both are a doubt, the second
+confirmed by looking again. A doubted look is not placed:
 nothing changes and the robot does not pick, so that the table can check and put it right. The
 same doubt on the next look means the table found nothing to put right: it is confirmed, the look
 is placed all the same, and the robot picks. So a misread never reaches the pool unseen, and the
@@ -278,6 +281,7 @@ class DraftState:
                 known = candidate
         doubts: list[tuple[str, str, frozenset[str]]] = []
         players = None
+        reference = None  # the sighting of this pack whose cards the look's have to be among
 
         if current is None:
             placement, pack = _NEW_ROUND, None
@@ -293,8 +297,12 @@ class DraftState:
             else:
                 same = count == current.count  # nothing to tell it by but the count
             if same and (self.players != 1 or count >= current.count):
-                placement, pack = _AGAIN, current.pack
-                if count < current.count:
+                placement, pack, reference = _AGAIN, current.pack, current
+                if count > current.count:
+                    # a card added, or one the look before did not see at all (not even unread)
+                    expected = f'I count {_cards(count)}, I expected {current.count}.'
+                    doubts.append((DOUBT_COUNT, expected, frozenset()))
+                elif count < current.count:
                     if count == current.count - 1 and current.pick is not None and current.pick not in read:
                         placement = _TAKEN
                     else:
@@ -331,12 +339,7 @@ class DraftState:
                     )
                     doubts.append((DOUBT_NOT_BACK, late, frozenset()))
                 if due is not None and known == due.pack:
-                    unseen = frozenset(
-                        card for card in read if card not in due.cards and card not in self._pack_of
-                    )
-                    if len(unseen) > due.unread:  # beyond the cards it could not read then
-                        missing = _red(unseen, f'not in this pack at pick {due.pick_number}')
-                        doubts.append((DOUBT_NOT_IN_PACK, missing, unseen))
+                    reference = due
 
         before = set(self.pool)
         if placement in (_NEXT, _NEW_ROUND) and current is not None and current.pick is not None:
@@ -349,6 +352,13 @@ class DraftState:
         )
         if elsewhere:
             doubts.append((DOUBT_ELSEWHERE, _red(elsewhere, 'in another pack'), elsewhere))
+        if reference is not None:
+            # a card of the pack's own from before the reference (taken by another player since) is
+            # as out of place as a new one; one drafted or from another pack is said as such above
+            unseen = frozenset(card for card in read if card not in reference.cards | drafted | elsewhere)
+            if len(unseen) > reference.unread:  # beyond the cards it could not read then
+                missing = _red(unseen, f'not in this pack at pick {reference.pick_number}')
+                doubts.append((DOUBT_NOT_IN_PACK, missing, unseen))
 
         doubt = None
         if doubts:

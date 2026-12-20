@@ -161,10 +161,12 @@ def test_with_one_player_the_same_pack_a_card_down_is_the_next_pick():
 
 
 def test_a_look_again_that_reads_every_card_forgets_a_name_misread_before():
+    """Once confirmed: the name read right is new to the pack, as a card swapped in would be."""
     draft = DraftState(pack_size=15, players=8)
     draft.see([*without(pack('a'), 'a15'), 'b3'])  # a15 misread as b3
     draft.choose('a1')
-    draft.see(pack('a'))
+    assert draft.see(pack('a')).doubt.suspects == {'a15'}
+    assert draft.see(pack('a')).confirmed
     draft.choose('a1')
 
     assert draft.see(pack('b', 14)).doubt is None  # b3 in the next pack, where it belongs
@@ -308,6 +310,84 @@ def test_a_card_the_pack_back_did_not_have_is_a_doubt():
     assert position.doubt.suspects == {'z9'}
     assert position.doubt.text == 'The card in red was not in this pack at pick 1.'
     assert draft.see(back).confirmed
+
+
+def test_a_card_swapped_into_the_pack_after_the_pick_is_a_doubt():
+    """Marco at the robot, one player: after pick 3 the pick taken out and a card added, which the count
+    alone took for the same pack again, and picked again from."""
+    draft = DraftState(pack_size=15, players=1)
+    cards = pack('a')
+    for pick in ('a1', 'a2', 'a3'):
+        assert draft.see(cards).doubt is None
+        draft.choose(pick)
+        cards = without(cards, pick)
+    swapped = [*cards, 'z1']
+
+    position = draft.see(swapped)
+
+    assert position.doubt.kinds == (DOUBT_NOT_IN_PACK,)
+    assert position.doubt.suspects == {'z1'}
+    assert position.doubt.text == 'The card in red was not in this pack at pick 3.'
+    assert not position.placed
+    assert draft.see(swapped).confirmed
+
+
+def test_a_card_swapped_into_the_pack_on_the_mat_is_a_doubt_at_any_table():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+
+    position = draft.see([*without(pack('a'), 'a7'), 'z1'])
+
+    assert position.doubt.kinds == (DOUBT_NOT_IN_PACK,) and position.doubt.suspects == {'z1'}
+
+
+def test_a_card_added_to_the_pack_on_the_mat_is_a_doubt_with_its_count():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+
+    position = draft.see([*pack('a'), 'z1'])
+
+    assert position.doubt.kinds == (DOUBT_NOT_IN_PACK, DOUBT_COUNT)
+    assert (
+        position.doubt.text
+        == 'The card in red was not in this pack at pick 1. I count 16 cards, I expected 15.'
+    )
+
+
+def test_a_card_swapped_in_as_the_pick_is_taken_out_is_a_doubt():
+    draft = DraftState(pack_size=15, players=8)
+    draft.see(pack('a'))
+    draft.choose('a1')
+
+    position = draft.see([*without(pack('a'), 'a1', 'a2'), 'z1'])
+
+    assert position.doubt.kinds == (DOUBT_NOT_IN_PACK,) and position.doubt.suspects == {'z1'}
+    assert draft.see([*without(pack('a'), 'a1', 'a2'), 'z1']).taken == 'a1'
+
+
+def test_the_pack_on_the_mat_may_show_a_card_it_could_not_read_before():
+    """Marco's first two looks at the robot: a card not read, then read."""
+    draft = DraftState(pack_size=15, players=1)
+    draft.see(pack('a', 14), unread=1)
+    draft.choose(None)
+
+    assert draft.see(pack('a')).doubt is None
+
+
+def test_a_card_of_the_pack_s_own_taken_by_another_player_coming_back_is_a_doubt():
+    draft = DraftState(pack_size=15, players=2)
+    table = Table(players=2)
+    play(draft, table, picks=3)  # pack 0 at picks 1 and 3: its last card went to the other player
+    play(draft, table, picks=1)
+    gone = 'r1s0c14'
+    back = [*table.in_front()[1:], gone]
+
+    position = draft.see(back)
+
+    assert position.doubt.kinds == (DOUBT_NOT_IN_PACK,) and position.doubt.suspects == {gone}
+    assert position.doubt.text == 'The card in red was not in this pack at pick 3.'
 
 
 def test_several_doubts_come_together_the_cards_in_question_first():
