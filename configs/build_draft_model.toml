@@ -1,0 +1,48 @@
+# CubeCobra's draftbot cut down to the cube, written by mtg_cube_draft/offline/build_draft_model.py
+# (PLAN 4.2, DESIGN.md section 8).
+#
+# The script has no command line interface: run it from the IDE with no arguments and it takes
+# everything from here. Rerun it whenever the cube list is refreshed, with the hash database, and
+# copy its output to the robot the same way.
+
+verbose = 1
+
+# --- which model -------------------------------------------------------------------------
+# Empty: the version CubeCobra serves now, which any page of the site names. A version, such as
+# "20261111-134940" (the one served in December 2026), pins that one instead.
+model_version = ""
+# The page the served version is read from.
+version_page = "https://cubecobra.com/cube/list/modovintage"
+# Where CubeCobra publishes its models, one folder per version.
+model_url = "https://assets.cubecobra.com/model"
+
+# --- request behaviour -------------------------------------------------------------------
+# As in fetch_cube_list.toml. The download is about 40 files of up to 4 MB, the shards of the
+# two models, so the timeout is longer.
+user_agent = "mtg-cube-draft/0.1"
+timeout_seconds = 120.0
+request_delay_seconds = 0.2
+maximum_delay_seconds = 2.0
+max_retries = 3
+retry_backoff_seconds = 2.0
+
+# --- checks ------------------------------------------------------------------------------
+# The most the model may differ from its own reference outputs (parity.json), scaled as CubeCobra
+# scales it: divided by the reference value where that is above 1. The version served in December
+# 2026 is 0.007 off, in float32 and in float64 alike, so the gap is in the reference, probably
+# TF32 on the GPU that computed it. A model read wrongly is off by far more than this.
+parity_tolerance = 0.02
+
+# --- input -------------------------------------------------------------------------------
+# Relative paths are resolved against the project root, never the working directory.
+#
+# The cube list (ingest_cube_list.py): which cards the model is kept for, the same cards the hash
+# database holds.
+cards_input = "data/cube/cube_cards.json"
+
+# --- output ------------------------------------------------------------------------------
+# CubeCobra's files, one folder per version, kept so a rebuild for a new cube list does not
+# download them again (about 160 MB a version). Delete a version's folder to fetch it afresh.
+download_folder = "data/draft_model"
+# What the robot reads, through configs/pick_engine.toml. Not committed.
+output = "data/cube/draft_model.npz"

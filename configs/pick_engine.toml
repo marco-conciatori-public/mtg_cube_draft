@@ -1,6 +1,11 @@
-# The static pick-order engine (mtg_cube_draft/runtime/pick_engine.py, PLAN 2.2, DESIGN.md
-# section 8). Not a script config: the robot's drafting reads it, and the tests on the PC.
+# The pick engines (mtg_cube_draft/runtime/pick_engine.py and draft_model.py, PLAN 2.2 and 4.2,
+# DESIGN.md section 8). Not a script config: the robot's drafting reads it, and the tests on the PC.
 
+# Which engine picks: "pick_order", the static pick order below, or "draft_model", CubeCobra's
+# draftbot. The pick order until PLAN 4.3 has compared the two on recorded packs.
+engine = "pick_order"
+
+# --- the static pick order -----------------------------------------------------------------
 # The pick order: one row per card with its name, colour identity, rating and oracle id. Written
 # by mtg_cube_draft/offline/build_pick_order.py and committed, so the robot gets it with the code.
 # Relative paths are resolved against the project root.
@@ -17,3 +22,15 @@ colour_bonus = 0.1
 # person stays open early in pack 1. With 463 of the cube's 540 cards coloured, 10 come at about
 # pick 12 of the first pack.
 commitment_cards = 10
+
+# --- CubeCobra's draftbot ------------------------------------------------------------------
+# Its model cut down to the cube, written on the PC by mtg_cube_draft/offline/build_draft_model.py.
+# Not committed (CubeCobra publishes the weights but states no licence for them, and this
+# repository is public): copied to the robot like the hash database, and again after every rebuild.
+draft_model = "data/cube/draft_model.npz"
+
+# A card the model does not know (one new to the cube since the model was built) is scored from
+# its rating in the pick order above, by its percentile among the known cards of its colour
+# identity. When fewer known cards than this share its identity, as for most colour pairs, the
+# cards sharing any of its colours stand in. The pick order's colour bonus plays no part there.
+colour_group_minimum = 9

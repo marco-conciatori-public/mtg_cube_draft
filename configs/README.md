@@ -24,7 +24,7 @@ those scripts names it in its own config as `recogniser_config`. Tuning recognit
 
 `parking.toml`, `focus_sweep.toml`, `pick_engine.toml`, `card_clips.toml`,
 `draft_state.toml` and `draft_log.toml` are the same kind: parameters of a `runtime/` module
-(the parking guidance, the focus sweep, the pick engine, the spoken card clips, the draft
+(the parking guidance, the focus sweep, the pick engines, the spoken card clips, the draft
 state, the drafts kept on disk) that the robot reads, with no script of their own.
 
 ## Generated artifacts

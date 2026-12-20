@@ -2,8 +2,9 @@
 Which card the robot takes from a pack (PLAN 2.1 and 2.2, DESIGN.md section 8).
 
 **The interface** is :class:`PickEngine`, ``pick(pack, pool, pack_number, pick_number)``, so that
-CubeCobra's draftbot (phase 4) can replace the first engine in one place. Cards go in and come
-out as **oracle ids**, not names: the oracle id is what the recogniser reports with every card,
+CubeCobra's draftbot (phase 4, ``runtime/draft_model.py``) can replace the first engine in one
+place, :func:`from_config`, by the engine the config names. Cards go in and come out as **oracle
+ids**, not names: the oracle id is what the recogniser reports with every card,
 what the hash database and the spoken clips are keyed on, and it means one card whatever the
 printing. Names are not unique enough across the pipeline's own sources: for the 20 double-faced
 cards of the cube the recogniser says "Brazen Borrower // Petty Theft" where the cube list says
@@ -57,6 +58,10 @@ COLOUR_IDENTITY = 'colours'
 RATING = 'rating'
 ORACLE_ID = 'oracle_id'
 _COLUMNS = (NAME, COLOUR_IDENTITY, RATING, ORACLE_ID)
+
+# The engines configs/pick_engine.toml can name (from_config).
+PICK_ORDER_ENGINE = 'pick_order'
+DRAFT_MODEL_ENGINE = 'draft_model'
 
 
 class PickEngine(Protocol):
@@ -195,6 +200,24 @@ class PickOrder:
         affinity = {colour: count / most if most else 0.0 for colour, count in counts.items()}
 
         return affinity, min(1.0, coloured / self.commitment_cards)
+
+
+def from_config(path: str | Path | None = None) -> PickEngine:
+    """
+    The engine ``configs/pick_engine.toml`` names, so that switching engines (PLAN 4.3) is a config
+    value rather than a code change on the robot.
+    """
+    parameters = load_parameters(path)
+    engine = parameters['engine']
+    if engine == PICK_ORDER_ENGINE:
+        return PickOrder.from_config(path)
+    if engine == DRAFT_MODEL_ENGINE:
+        # Imported here rather than at the top, since draft_model builds on this module.
+        from mtg_cube_draft.runtime.draft_model import DraftModel
+
+        return DraftModel.from_config(path)
+
+    raise ValueError(f'engine "{engine}" is not one of "{PICK_ORDER_ENGINE}" or "{DRAFT_MODEL_ENGINE}".')
 
 
 def read_pick_order(path: str | Path) -> list[RatedCard]:
