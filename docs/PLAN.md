@@ -126,10 +126,13 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** when the robot is next on, deploy the Jetson repo's 8bff0eb and the RDK X3
-repo's 4929573 (both main apps restarted, and the Jetson's panel service too: its strip
-changed), copy the notices once recorded (three now: cannot_read, check_pack,
-already_picked), and at the robot:
+**Next action:** deployed on 2026-12-20 (Jetson repo 9ce3c36, RDK X3 repo 4929573, the three
+notices and 134 card clips copied). Marco's first looks at the robot: a card unread then read,
+a pack taken down one card at a time with one player, and two cards taken out at once (a
+doubt), all as meant. Two things found, both fixed since: the players' - kept showing 8 while
+parking (the taps waited behind the parking, then went through at once; Jetson repo 6388c34),
+and a card swapped in after the pick was taken out went by as the same pack again
+(`mtg_cube_draft` ae3bd0a). Deploy those, then at the robot:
 a look with a card face down says 2.6's line; with the players set to 1, a pack taken down
 one card at a time shows pack 1, pick 1, 2, 3 and picks with the pool (3.1); NEW DRAFT
 tapped twice empties the strip, the next look being pack 1, pick 1 again (3.2); and for
@@ -1077,6 +1080,9 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       read is wrong; but a card not read gets a second search among the
       cards expected ([DESIGN 9](DESIGN.md#9-draft-state)). Jetson repo
       9cc0e50 and 8bff0eb, RDK X3 repo 4929573, `robot_link` f232a37.
+      Deployed 2026-12-20; the first tests found a card swapped into the
+      pack on the mat going by unseen, and the players not following the
+      taps while parking: fixed in ae3bd0a and Jetson repo 6388c34.
 - [ ] 3.4 Correction path: a "that's wrong" input (a touch panel button)
       that re-runs recognition or lets a human fix the pool.
 - [ ] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.

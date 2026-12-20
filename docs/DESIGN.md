@@ -1100,9 +1100,16 @@ form:
   it sets the number. One not back when due, confirmed, leaves the number
   unknown until the first pack back says it. So a wrong number costs one
   confirmation, not a draft.
-- **What does not add up is a doubt**: a count other than the one due, a
-  card already drafted, one seen in another pack, one the pack did not
-  have, a pack back early or late. A doubted look is not placed and the
+- **What does not add up is a doubt**: a count other than the one due
+  (more cards than the same pack had included), a card already drafted,
+  one seen in another pack, one the pack did not have when last seen, a
+  pack back early or late. "Last seen" covers the pack on the mat looked
+  at again too: at the robot, Marco took a pick out and added a card, and
+  the same count went by as the same pack again, re-read and picked from
+  anew (2026-12-20). The price: a name misread at one look and read right
+  at the next is a card new to the pack as well, so it takes a
+  confirmation; misreads past the margin are rare, unread cards are not,
+  and a card unread before may turn up read. A doubted look is not placed and the
   robot does not pick; the panel says why in red where the pick goes,
   outlines the cards in question in red, and a notice is said. The table
   checks and puts it right, and looks again. **The same doubt on the next
