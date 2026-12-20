@@ -12,7 +12,8 @@ still the right name said aloud until its new one replaces it.
 Besides the cards, a few fixed **notices**, recorded by the same script into a folder of their
 own and named by what they are for: :data:`CANNOT_READ`, said when a look cannot pick because a
 card could not be read (PLAN 2.6), so whoever is at the table looks at the panel for the red
-outline.
+outline; :data:`CHECK_PACK`, when something about the pack does not add up (PLAN 3.3, the draft
+state's doubts); :data:`ALREADY_PICKED`, for the pack the robot already took its card from.
 
 The robot's speaker plays exactly the frames it is sent (the RDK X3 writes them straight to ALSA),
 so a clip at another rate or format than the speaker's would come out as noise or at the wrong
@@ -34,9 +35,14 @@ _PARAMETERS_FILE = 'card_clips.toml'
 _CHANNELS = 1
 _SAMPLE_WIDTH = 2
 
-# The notice said instead of a pick while a card could not be read. Its name is its file's, and
-# the key of its sentence in record_card_clips.toml's [notices].
+# The notices, each said instead of a pick. A name is its file's, and the key of its sentence in
+# record_card_clips.toml's [notices].
+# A card could not be read.
 CANNOT_READ = 'cannot_read'
+# The look is in doubt (draft_state.Doubt): the panel says why, and the same look again goes on.
+CHECK_PACK = 'check_pack'
+# The robot's pick is gone from the pack on the mat: it was taken out, and the pack is to pass on.
+ALREADY_PICKED = 'already_picked'
 
 
 class ClipUnusable(ValueError):
@@ -47,6 +53,8 @@ class CardClips:
     """The recorded clips, by oracle id, and the notices, by name, as the speaker takes them."""
 
     CANNOT_READ = CANNOT_READ
+    CHECK_PACK = CHECK_PACK
+    ALREADY_PICKED = ALREADY_PICKED
 
     def __init__(self, clip_folder: str | Path, sample_rate: int, notice_folder: str | Path | None = None):
         """

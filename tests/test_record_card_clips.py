@@ -663,9 +663,10 @@ def test_a_notice_the_robot_could_not_ask_for_or_that_says_nothing_is_refused(pa
         run({**parameters, 'notices': {name: text}}, FakeSpeaker())
 
 
-def test_the_shipped_config_has_the_notice_the_robot_says_in_the_folder_it_reads(shipped_parameters):
+def test_the_shipped_config_has_the_notices_the_robot_says_in_the_folder_it_reads(shipped_parameters):
     from mtg_cube_draft.runtime import card_clips
 
-    assert card_clips.CANNOT_READ in shipped_parameters['notices']
+    for notice in (card_clips.CANNOT_READ, card_clips.CHECK_PACK, card_clips.ALREADY_PICKED):
+        assert notice in shipped_parameters['notices']
     robot = card_clips.CardClips.from_config(sample_rate=RATE)
     assert robot.notice_folder == paths.from_root(shipped_parameters['notice_folder'])

@@ -109,10 +109,15 @@ notice_folder = "data/voice/notices"
 # What the drafting says besides its picks, recorded before the cards since every draft can need
 # them. The key is what the robot asks for (lower case, digits and _), so only the sentence is
 # free to change; changing it records that notice again, and nothing else.
-#   cannot_read  said instead of a pick while a card could not be read (PLAN 2.6), as the panel
-#                outlines it in red. One sentence for one card or several.
+#   cannot_read     said instead of a pick while a card could not be read (PLAN 2.6), as the
+#                   panel outlines it in red. One sentence for one card or several.
+#   check_pack      said instead of a pick when something about the pack does not add up (PLAN
+#                   3.3): the panel says what, and the same look again goes on.
+#   already_picked  said for the pack on the mat when the robot's pick is already gone from it.
 [notices]
 cannot_read = "I can't read every card. Check the ones in red."
+check_pack = "Something about this pack doesn't add up. Check the panel, then look again."
+already_picked = "I already picked from this pack. Pass it on."
 
 # --- pronunciation -----------------------------------------------------------------------
 # Card name -> what to say instead, for names the TTS model gets wrong. Listen to the clips and

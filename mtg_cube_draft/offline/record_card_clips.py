@@ -12,7 +12,8 @@ says nothing when that card has none yet (PLAN 2.4).
 **A few fixed notices too**, recorded before the cards, since every draft can need them: the
 config's ``[notices]``, one clip each, named by what it is for, into a folder of their own and a
 section of the manifest of their own. ``cannot_read`` is said instead of a pick while a card
-could not be read (PLAN 2.6). The same rules hold: done when on disk with the current text and
+could not be read (PLAN 2.6), ``check_pack`` and ``already_picked`` for the draft state's doubts
+and a pack already picked from (PLAN 3.3). The same rules hold: done when on disk with the current text and
 voice, recorded again when either changes.
 
 **Resumable by construction.** A card is done when its clip is on disk and the manifest says
