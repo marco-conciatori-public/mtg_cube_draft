@@ -135,8 +135,8 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** 3.4's last check and 3.5 at the robot. Not deployed yet: 3.5 is in
-Jetson repo f2a970d, RDK X3 repo 4db55d2.
+**Next action:** 3.4's last check and 3.5 at the robot, both deployed 2026-12-20: Jetson
+repo d0d5792 (`mtg_cube_draft` 4b4dafb), RDK X3 repo 4db55d2.
 - 3.4 (the rest of its list worked on 2026-12-20): with one player, a card taken out
   of a pack the robot made no pick from is "I count 12 cards, I expected 13.", and
   LOOK again goes on.
