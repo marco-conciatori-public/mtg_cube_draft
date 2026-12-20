@@ -2,6 +2,7 @@ import cv2
 import numpy
 import pytest
 
+from mtg_cube_draft.runtime import card_image, hash_database, perceptual_hash
 from mtg_cube_draft.runtime.card_matcher import CardMatch
 from mtg_cube_draft.runtime.card_recogniser import CardRecogniser, Recognition
 from mtg_cube_draft.runtime.mat_geometry import MatGeometry
@@ -250,3 +251,86 @@ def test_each_unread_card_is_reported_once_and_a_read_one_never():
     )
 
     assert [spot.name for spot in recognition.unread] == ['First seed', 'Alone']
+
+
+# ----------------------------------------------------------------------------------------- a second chance
+
+
+@pytest.fixture
+def twin_recogniser(bordered_card_picture):
+    """The test cards, plus a near-twin of Card 3 named 'Twin': six of its colour blocks changed,
+    which leaves a photo of Card 3 nearest its own image, 12 bits off, but the twin only 6 bits
+    further, under the margin, so Card 3 is not read (measured on the synthetic mat)."""
+    twin = bordered_card_picture(seed=3).copy()
+    generator = numpy.random.RandomState(1006)
+    block_height, block_width = twin.shape[0] // 34, twin.shape[1] // 24
+    for _ in range(6):
+        row, column = generator.randint(4, 30), generator.randint(3, 21)
+        twin[
+            row * block_height : (row + 1) * block_height, column * block_width : (column + 1) * block_width
+        ] = generator.randint(0, 256, 3)
+    pictures = [(f'Card {seed}', f'oracle-{seed}', bordered_card_picture(seed=seed)) for seed in _KNOWN_SEEDS]
+    rows = []
+    for name, oracle_id, picture in [*pictures, ('Twin', 'oracle-twin', twin)]:
+        normalized = card_image.normalize_for_hashing(image=picture, inset_fraction=0.04)
+        identity = {'name': name, 'oracle_id': oracle_id, 'scryfall_id': f'print-{name}', 'face': 'front'}
+        rows.append((perceptual_hash.perceptual_hash(image=normalized, hash_size=16), identity))
+    database = hash_database.from_rows(rows=rows, hash_size=16, inset_fraction=0.04)
+
+    return CardRecogniser.from_config(geometry=MatGeometry.load(), database=database)
+
+
+def test_a_card_not_read_is_read_among_the_cards_the_draft_expects(
+    mat_scene, bordered_card_picture, twin_recogniser
+):
+    mat_scene.place(bordered_card_picture(seed=3), centre_mm=(200.0, 150.0), angle_degrees=0.0)
+    mat_scene.place(bordered_card_picture(seed=5), centre_mm=(320.0, 150.0), angle_degrees=0.0)
+    photo, _ = mat_scene.photograph()
+    assert twin_recogniser.recognise(photo).names == ['Card 5']
+
+    recognition = twin_recogniser.recognise(photo, candidates={'oracle-3', 'oracle-5', 'oracle-7'})
+
+    assert sorted(recognition.names) == ['Card 3', 'Card 5']
+    assert recognition.unread == []
+    card = next(card for card in recognition.cards if card.name == 'Card 3')
+    offset_x, offset_y = numpy.abs(numpy.subtract(card.centre_mm, (200.0, 150.0)))
+    assert offset_x < _CENTRE_TOLERANCE_MM and offset_y < _CENTRE_TOLERANCE_MM
+
+
+def test_a_card_that_is_none_of_the_expected_stays_unread(mat_scene, bordered_card_picture, recogniser):
+    mat_scene.place(bordered_card_picture(seed=99), centre_mm=(200.0, 150.0), angle_degrees=0.0)
+    photo, _ = mat_scene.photograph()
+
+    recognition = recogniser.recognise(photo, candidates={'oracle-2', 'oracle-4'})
+
+    assert recognition.names == [] and len(recognition.unread) == 1
+
+
+def test_a_card_read_is_never_read_again_against_the_expected(mat_scene, bordered_card_picture, recogniser):
+    """A read that contradicts the draft is the draft state's to doubt, not the recogniser's to overrule."""
+    mat_scene.place(bordered_card_picture(seed=2), centre_mm=(200.0, 150.0), angle_degrees=0.0)
+    photo, _ = mat_scene.photograph()
+
+    assert recogniser.recognise(photo, candidates={'oracle-4'}).names == ['Card 2']
+
+
+def test_a_near_twin_among_the_expected_still_keeps_the_card_unread(
+    mat_scene, bordered_card_picture, twin_recogniser
+):
+    """The margin holds among the expected cards too: the twin is as near as it was."""
+    mat_scene.place(bordered_card_picture(seed=3), centre_mm=(200.0, 150.0), angle_degrees=0.0)
+    photo, _ = mat_scene.photograph()
+
+    recognition = twin_recogniser.recognise(photo, candidates={'oracle-3', 'oracle-twin'})
+
+    assert recognition.names == [] and len(recognition.unread) == 1
+
+
+def test_the_expected_cards_never_give_one_name_twice(mat_scene, bordered_card_picture, twin_recogniser):
+    mat_scene.place(bordered_card_picture(seed=3), centre_mm=(140.0, 150.0), angle_degrees=0.0)
+    mat_scene.place(bordered_card_picture(seed=3), centre_mm=(280.0, 150.0), angle_degrees=0.0)
+    photo, _ = mat_scene.photograph()
+
+    recognition = twin_recogniser.recognise(photo, candidates={'oracle-3'})
+
+    assert recognition.names == ['Card 3'] and len(recognition.unread) == 1

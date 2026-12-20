@@ -14,12 +14,19 @@ own, with fresh seeds sized for one card. The loop ends when a whole pass accept
 are one card found twice, or a near-twin of it; the closer one is kept and the other reported
 among the rejections.
 
+**A second chance** (PLAN 3.3). The draft state knows the cards the next look can hold when it is
+a pack seen before: the pack on the mat again, or the one due back. Given those, a card that
+could not be read is searched again at its pose among them alone, less those already read. Only
+an unread card is looked at again, never one read: a read that contradicts the draft is the
+draft state's to doubt, not this to overrule.
+
 Every rejection is kept, with its best guess, distances and pose. The robot cannot act on a
 guess, but it can tell Marco which card it could not read, and the 0.9 harness needs to see what
 was nearly accepted to tune the thresholds.
 """
 
 import time
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -84,15 +91,7 @@ class Recognition:
         what the robot asks about rather than guess at (DESIGN.md section 7), and where the touch
         panel draws its red outlines.
         """
-        spots: list[CardMatch] = []
-        for match in sorted(self.rejected, key=lambda candidate: candidate.distance):
-            if any(_overlap(match, card) > _SAME_CARD_OVERLAP for card in self.cards):
-                continue
-            if any(_overlap(match, spot) > _SAME_CARD_OVERLAP for spot in spots):
-                continue
-            spots.append(match)
-
-        return spots
+        return _unread(rejected=self.rejected, cards=self.cards)
 
 
 class CardRecogniser:
@@ -180,12 +179,16 @@ class CardRecogniser:
 
         return _unscaled(self.locator.locate(image), scale=scale)
 
-    def recognise(self, image: numpy.ndarray) -> Recognition:
+    def recognise(self, image: numpy.ndarray, candidates: Collection[str] = ()) -> Recognition:
         """
         Every card on the mat in ``image``.
 
         The location in the result maps the pixels of ``image`` as it was passed in, whatever
         ``processing_scale`` shrank it to, so a caller can draw on its own photo.
+
+        :param candidates: oracle ids of the cards the draft expects on the mat, if it knows
+            (``DraftState.expected_cards``): a card that could not be read is searched again
+            among those.
         """
         started = time.monotonic()
         scale = self.processing_scale
@@ -232,16 +235,43 @@ class CardRecogniser:
                 progress = True
 
         cards, repeated = _one_per_name(accepted)
+        rejected += repeated
+        if candidates:
+            rescued, count = self._second_chance(
+                view=view, cards=cards, rejected=rejected, candidates=candidates
+            )
+            cards += rescued
+            searches += count
 
         return Recognition(
             location=_unscaled(location, scale=scale),
             cards=cards,
-            rejected=rejected + repeated,
+            rejected=rejected,
             seconds=time.monotonic() - started,
             searches=searches,
             face_mask=initial_mask,
             face_mask_pixels_per_mm=face_map.pixels_per_mm,
         )
+
+    def _second_chance(
+        self, view: PhotoView, cards: list[CardMatch], rejected: list[CardMatch], candidates: Collection[str]
+    ) -> tuple[list[CardMatch], int]:
+        """The cards found where a card could not be read, among the candidates not read already,
+        one name each; and the searches that took."""
+        spots = _unread(rejected=rejected, cards=cards)
+        left = set(candidates) - {card.oracle_id for card in cards}
+        matcher = self.matcher.among(left) if spots and left else None
+        if matcher is None:
+            return [], 0
+        found = []
+        for spot in spots:
+            seed = CardSeed(centre_mm=spot.centre_mm, angle_degrees=spot.angle_degrees)
+            match = matcher.refine(view=view, seed=seed, grid=matcher.narrow_grid)
+            if matcher.accepts(match):
+                found.append(match)
+        kept, _ = _one_per_name(found)
+
+        return kept, matcher.searches
 
     def _best_in_blob(
         self, view: PhotoView, seeds: list[CardSeed], tried: set[tuple[int, int, int]]
@@ -286,6 +316,19 @@ def _unscaled(location: MatLocation, scale: float) -> MatLocation:
         reprojection_error_mm=location.reprojection_error_mm,
         reason=location.reason,
     )
+
+
+def _unread(rejected: list[CardMatch], cards: list[CardMatch]) -> list[CardMatch]:
+    """Recognition.unread, for a recognition still being put together."""
+    spots: list[CardMatch] = []
+    for match in sorted(rejected, key=lambda candidate: candidate.distance):
+        if any(_overlap(match, card) > _SAME_CARD_OVERLAP for card in cards):
+            continue
+        if any(_overlap(match, spot) > _SAME_CARD_OVERLAP for spot in spots):
+            continue
+        spots.append(match)
+
+    return spots
 
 
 def _one_per_name(matches: list[CardMatch]) -> tuple[list[CardMatch], list[CardMatch]]:

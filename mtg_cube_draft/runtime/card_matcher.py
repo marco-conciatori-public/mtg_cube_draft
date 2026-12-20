@@ -24,7 +24,7 @@ clearly further away (the margin). The margin is what rejects a card that is not
 or one too damaged by glare to tell apart from its neighbours: everything is equally far then.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 import cv2
 import numpy
@@ -175,6 +175,37 @@ class CardMatcher:
         self._no_runner_up = perceptual_hash.hash_length_in_bytes(database.hash_size) * 8
         # Pose searches run so far, each a grid plus its fine stages: what recognition costs.
         self.searches = 0
+
+    def among(self, oracle_ids: Collection[str]) -> 'CardMatcher | None':
+        """
+        The same matcher over only the database rows of ``oracle_ids``, None when it holds none
+        of them: for a second search at a card that could not be read, among the few cards the
+        draft says it can be (PLAN 3.3). The margin is then to the nearest of those, which is
+        what reads a card with a near-twin elsewhere in the cube; the distance limit still holds,
+        so a card that is none of them stays unread.
+        """
+        rows = numpy.isin(self.database.oracle_ids, list(oracle_ids))
+        if not rows.any():
+            return None
+        database = HashDatabase(
+            hashes=self.database.hashes[rows],
+            names=self.database.names[rows],
+            oracle_ids=self.database.oracle_ids[rows],
+            scryfall_ids=self.database.scryfall_ids[rows],
+            faces=self.database.faces[rows],
+            hash_size=self.database.hash_size,
+            inset_fraction=self.database.inset_fraction,
+        )
+
+        return CardMatcher(
+            database=database,
+            card_size_mm=self.card_size_mm,
+            maximum_distance=self.maximum_distance,
+            minimum_margin=self.minimum_margin,
+            narrow_grid=self.narrow_grid,
+            wide_grid=None,
+            fine_steps=self.fine_steps,
+        )
 
     def accepts(self, match: CardMatch) -> bool:
         return match.distance <= self.maximum_distance and match.margin >= self.minimum_margin
