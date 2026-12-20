@@ -104,6 +104,29 @@ in a way art hashing mostly does not.
 camera can move in for a close-up of that one card and OCR its title line. At
 close range OCR's resolution problem disappears.
 
+**Out of reach from the table's edge** (found 2026-12-20). The close-up was
+planned with the robot at the mat. Since the box went
+([4](#4-physical-setup)) the robot stands at the table's edge: the mat's near
+edge is about 35 cm in front of the arm's shoulder and the whole arm is 24 cm
+long, so the camera cannot get over the mat at all, only about 9 cm closer to a
+card, with the shoulder at its stop and the arm held out flat. On the arm model
+of [6](#6-glare-handling), the title's capitals (2.5 mm) as close as the
+camera gets while still pointing at the card:
+
+| Card | From pose A | Closest look | Capitals, in pixels, from A and from closest |
+|---|---|---|---|
+| Near row | 44 cm | 27 cm | 9, 13.5 |
+| Middle row | 50 cm | 36 cm | 7, 9 |
+| Far row | 57 cm | 46 cm | 5, 6.5 |
+
+counted at the detail the frame really has: its rows are stretched by about a
+third ([4](#4-physical-setup)), which adds pixels but no detail. Tesseract
+wants 20 to 30. A neural text recogniser reads smaller text, but on the Jetson
+it would have to be one that OpenCV runs on its own. So OCR is borderline on
+the near row and out of the question on the far one: the close-up would need
+the robot at the mat. Nor does it get around glare ([6](#6-glare-handling)).
+PLAN 1.8 is now the pulled-back second look of [6](#6-glare-handling) instead.
+
 ### 2.3 What makes this easier than a general card scanner
 
 Three properties of the problem, all of which the design exploits:
@@ -475,7 +498,9 @@ against a 46-bit worst-case separation. What would hurt is a frame caught while
 the lens is still moving, which belongs to capture (task 1.5): wait until the
 sharpness over the mat stops changing before a frame counts. (Since the glare
 sweep was dropped, 2026-12-19, nothing moves between looks, and the focus sweep
-already waits for two frames to agree, so this wait has nothing left to cover.)
+already waits for two frames to agree, so this wait has nothing left to cover.
+The pulled-back second look of [6](#6-glare-handling), if it is ever built,
+brings it back.)
 If 0.9 still shows
 soft frames, most likely the dim ones where phase detection struggles, the next
 step is an automatic focus sweep that the robot runs itself on entering drafting
@@ -764,26 +789,100 @@ rejected rather than mis-hashed.
 
 Worth confirming which line the sleeves are: Dragon Shield **Matte** (the common
 cube choice) makes glare largely a non-issue; **Classic** is glossy and will
-lean on where the lamps are, since there is no glare sweep
-([6](#6-glare-handling)).
+lean on where the lamps are, since nothing built yet gets around a lamp's
+glare ([6](#6-glare-handling)).
 
 ## 6. Glare handling
 
-**Dropped 2026-12-19: no multi-pose sweep** (Marco). This arm cannot move the
-camera far enough. A lamp's reflection moves only when the camera moves to
-another spot, never when it only turns, and then by just part of the camera's
-travel: by the camera's shift times the lamp's height over the two heights
-added, so about half for a desk lamp at the camera's height. From the drafting
-pose ([4](#4-physical-setup)) the base can turn only a few degrees either way
-before a marker leaves the frame, about 2 cm of camera travel (1 to 3 cm from
-the box), which moves a reflection by 1 to 2 cm, against a card 6.3 cm wide.
-So the sweep could not have cleared a washed-out card. What handles glare
-instead: lamps kept off the side of the mat, the headlight on (below), and the
-refuse-to-guess path (PLAN 2.6), which outlines an unreadable card in red so
-that a person can move the lamp or the card and look again. If the enrollment
-pass (PLAN 1.7) shows that glare costs real cards, the one arm move that could
-get around it is a close-up over that card, the mechanism of PLAN 1.8. Without
-the sweep the arm does not move between looks at all. The design as it stood:
+**What handles glare today:** lamps kept off the side of the mat, the headlight
+on (below), and the refuse-to-guess path (PLAN 2.6), which outlines an
+unreadable card in red so that a person can move the lamp or the card and look
+again. The arm does not move between looks. If the enrollment pass (PLAN 1.7)
+or real drafts show that glare costs cards, the arm's answer is **a second look
+from a pose pulled back from the mat** (PLAN 1.8, below).
+
+**Only the camera's position moves a reflection, never its angle.** A lamp's
+reflection off a flat card sits where the line from the camera to the lamp's
+mirror image under the table meets the table. So it moves when the camera moves
+to another spot, and then by just part of the camera's travel: the camera's
+shift times the lamp's height over the two heights added, about half for a desk
+lamp at the camera's height and nearly all of it for a ceiling light. Turning or
+tilting the camera only changes which part of the table is in the frame.
+Raising or lowering the camera moves the reflection too, along the line from
+the camera to the lamp seen from above.
+
+**No side-to-side sweep, dropped 2026-12-19** (Marco). Of the arm's five joints
+only the base turn moves the camera sideways, and from the drafting pose
+([4](#4-physical-setup)) it can turn only a few degrees either way before a
+marker leaves the frame: about 2 cm of camera travel (1 to 3 cm from the box),
+which moves a reflection by 1 to 2 cm, against a card 6.3 cm wide.
+
+**The close-up is out of reach too** (found 2026-12-20). It was the other arm
+move meant to get around glare: the camera brought in over the unread card, the
+mechanism of PLAN 1.8 as first written. From the table's edge the arm cannot
+get over the mat at all ([2.2](#22-why-not-ocr-as-the-primary-recogniser)),
+and the most it can do toward a card, about 9 cm forward and 7 to 14 cm down,
+moves the reflection two opposite ways: forward pushes it away from the robot,
+down pulls it back. On a near-row card they leave about 2 cm.
+
+**The pulled-back look** (Marco's idea, 2026-12-20). The arm cannot move the
+camera sideways, but it can move it back and down in its own plane, tilting to
+keep the mat framed, and back and down both pull a reflection toward the robot,
+so they add. On a model of the arm (the planar chain of the RDK X3 repo's
+`urdf/arm.urdf`, which places poses A, B and Marco's of [4](#4-physical-setup)
+within about 1 cm and 1 degree of what was measured, with the pinhole camera of
+`tests/test_parking.py` anchored to pose A as measured, and the arm kept clear
+of the table and of the robot's body), from pose A with the mat still framed:
+
+- **Higher and closer is not open:** the camera rises at most 2.5 cm, and
+  forward the mat leaves the frame after 2 to 5 cm.
+- **Lower** goes 8 cm, with 3% of the frame left around the mat, and moves a
+  reflection about 4 cm.
+- **Back is the move.** `[91, 134, 0, 0]`, the elbow and the wrist at their
+  stops and the shoulder leaning back 44 degrees, puts the camera 8.6 cm back
+  and 1.8 cm lower at pose A's own 46 degrees. The mat stays framed, with 8.7%
+  room for a robot parked square (A leaves 11%), and its far edge reads at
+  1.3 px/mm at the recogniser's half size, against the 1.1 it needs. Further
+  back only flattens the view: 10.6 cm at 30 degrees and 1.15 px/mm, and a
+  flatter view is slower to read ([4](#4-physical-setup)).
+
+| Move | Camera travel | Reflection, desk lamp 45 cm up | Reflection, ceiling light |
+|---|---|---|---|
+| Base turn (dropped) | about 2 cm | 1 to 2 cm | about 2 cm |
+| Close-up (out of reach) | 9 cm forward, 7 to 14 cm down | about 2 cm | about 2 cm |
+| **Pulled back, `[91, 134, 0, 0]`** | 8.6 cm back, 1.8 cm down | about 5 cm | about 7.5 cm |
+
+Two limits:
+
+- **One direction only.** The reflection moves toward the robot, along the
+  card's long side (8.8 cm), never across the columns.
+- **Maybe not far enough for a desk lamp.** The lamp of photo 006 washed out
+  almost a whole card, and 5 cm leaves about half of it clear; whether half a
+  card reads is what the test below settles. Keeping each card's best match
+  across the two looks (the merge the sweep was designed with, below) needs the
+  card readable in one of them. Warping both looks onto the mat and keeping
+  each pixel's darker value, since a reflection only adds light, needs only the
+  two reflections not to overlap, and is the next step if half a card does not
+  read.
+
+What it costs: one more stored pose next to the drafting pose in the RDK X3
+repo's `configs/draft_mode.yaml`, and no inverse kinematics or calibration,
+since every look finds the mat afresh. It runs only when a look leaves a card
+unread: the move, the settling, a look, and back. A robot parked with little
+room at the top of the frame loses the mat in that pose, since moving back at
+the same tilt raises the mat in the frame; the look can predict that from the
+homography it already has, as the parking guide predicts a move of the robot
+([4](#4-physical-setup)), and take a smaller step back. Still to find out at the
+robot, which is where PLAN 1.8 starts:
+
+- whether the arm, leaning back that far, clears the Jetson head and the
+  panel; the model knows only the arm;
+- whether the focus locked at pose A holds with the mat about 10% further
+  away (its centre about 50 cm from the camera, then 55);
+- whether the washed-out card reads: a lamp low at the side as in photo 006,
+  looked at from A and from `[91, 134, 0, 0, 91]`.
+
+**The side-to-side sweep as it was designed, before 2026-12-19:**
 
 **Adaptive multi-pose sweep.** Shoot the centre pose first and match everything
 possible. Only move the arm left and right for additional angles **if some cards
@@ -799,13 +898,13 @@ the camera is what could get around it, and the photographs, all from one pose,
 cannot test that. Since the sweep only runs when a card is left unresolved, it
 costs nothing when the light is good, so it stays as designed and 1.5 tries it
 on the robot. Keeping lamps off the side of the mat is the cheaper fix. (1.5
-never tried it: the arm's reach, measured first, ruled it out, as the top of
-this section says.)
+never tried it: the arm's reach, measured first, ruled it out, as the
+side-to-side paragraph above says.)
 
 **Best-of per card, not per frame.** Each card independently keeps its best
 match across poses, since the specular hotspot sits on different cards in each
 shot. Associating a card across poses is trivial in mat coordinates via the
-ArUco homography.
+ArUco homography. The pulled-back look above keeps this merge.
 
 **Answered by 0.10: headlight on.** The rest of this section is the reasoning
 before the photographs, kept because it was wrong in an instructive way. Scored
@@ -985,7 +1084,7 @@ Priority order, since 2026-12-13 (Marco):
    plus enough accuracy to disambiguate cards ~7cm apart, which a hobby 6-DOF
    arm will fight. If the point is a few cm off, the panel still resolves it.
 
-**If a card cannot be matched confidently even after the close-up pass, say so**
+**If a card cannot be matched confidently even after a second look, say so**
 rather than guessing: outlined in red on the panel, with a line saying it cannot
 be read, and out loud too once that one fixed clip is recorded. The red outline
 does better than the spoken "the card on the left" first planned, which is vague
@@ -1431,7 +1530,8 @@ complexity spent on a case that does not happen. Concretely:
   before the Jetson is told, so the arm has arrived by the time the camera
   has opened and settled. No other pose follows it: the glare sweep was
   dropped ([6](#6-glare-handling)), so the arm stays put until the sub-mode
-  is left.
+  is left. The pulled-back second look of [6](#6-glare-handling) would be the
+  first other pose, if glare proves to cost cards.
 
 **Its sibling is the vision tracking** (Marco, 2026-12-13). On the RDK X3 the
 autonomous mode becomes two sub-modes, vision and drafting, the way the
@@ -1487,9 +1587,10 @@ spell out:
   [10](#10-repository-layout-and-integration) were not made: nothing on the RDK
   X3 would read them.
 - **The Jetson asks the RDK X3 for nothing yet.** The pointing
-  ([7](#7-signalling-the-pick)) is the first thing that will, or the close-up
-  of PLAN 1.8 if it is ever needed, and their messages come with them. The
-  glare sweep would have been first, and was dropped ([6](#6-glare-handling)).
+  ([7](#7-signalling-the-pick)) is the first thing that will, or the
+  pulled-back second look of PLAN 1.8 if it is ever needed, and their messages
+  come with them. The side-to-side glare sweep would have been first, and was
+  dropped ([6](#6-glare-handling)).
 
 ## 11. Tooling and Python versions
 
@@ -1617,10 +1718,10 @@ What stands:
   from the gate went from 16 to 26 of 33. It does not save time, since the
   search runs in mat millimetres whatever the photo's size. **The camera still
   captures at 2592x1944** and recognition shrinks it: a native lower mode bins
-  and compresses differently and was never tested, and a close-up for OCR
-  ([1.8 in PLAN](PLAN.md)) wants the full frame.
-- Dragon Shield **Matte** or **Classic**? Decides how much glare matters, now
-  that there is no glare sweep to fall back on ([6](#6-glare-handling)).
+  and compresses differently and was never tested.
+- Dragon Shield **Matte** or **Classic**? Decides how much glare matters, and
+  so whether the pulled-back second look of [6](#6-glare-handling) is ever
+  built.
 - **Is the 2592x1944 mode a 16:9 view stretched to 4:3?** Found 2026-12-19
   ([4](#4-physical-setup)): the photographs fit a pinhole camera with pixels
   about 4/3 taller than wide, and the camera's tilt that fit gives agrees with

@@ -142,6 +142,13 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
+**A pulled-back second look in place of the close-up, since 2026-12-20** (Marco;
+[DESIGN 6](DESIGN.md#6-glare-handling)). The arm cannot move the camera sideways, but it can
+pull it about 9 cm back at the same tilt, which moves a desk lamp's reflection about 5 cm along
+the cards' long side, a ceiling light's about 7.5. The close-up 1.8 had planned cannot get over
+the mat from the table's edge, so it neither gets OCR the resolution it needs nor moves a
+reflection. 1.8 is reworded to the pulled-back look, still only if 1.7 shows glare costs cards.
+
 **Next action:** 3.4's last check and 3.5 at the robot, both deployed 2026-12-20: Jetson
 repo d0d5792 (`mtg_cube_draft` 4b4dafb), RDK X3 repo 4db55d2.
 - 3.4 (the rest of its list worked on 2026-12-20): with one player, a card taken out
@@ -985,10 +992,19 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       real validation of the whole recognition stack. **[M]** for feeding the
       cards; Claude runs the scans over SSH, reports the unmatched cards and
       drafts their labels from the photographs, as in 0.7, for Marco to check.
-- [ ] 1.8 OCR close-up fallback for low-confidence cards (arm moves in, OCR the
-      title line). Only if 1.7 shows it is actually needed. A close-up over a
-      card is also the one arm move that could get around a lamp's glare, now
-      that there is no glare sweep ([DESIGN 6](DESIGN.md#6-glare-handling)).
+- [ ] 1.8 **A second look, pulled back, for cards glare leaves unread**
+      ([DESIGN 6](DESIGN.md#6-glare-handling)). When a look leaves a card
+      unread, the arm moves the camera about 9 cm back at the same tilt
+      (`[91, 134, 0, 0, 91]` on the model), looks again, keeps each card's best
+      match across the two looks, and goes back to the drafting pose. Only if
+      1.7 or real drafts show that glare costs cards. It starts at the robot,
+      **[M]** for watching the arm: the arm clears the Jetson head in that pose,
+      the focus from pose A holds there, and a card washed out by a lamp low at
+      the side, as in photo 006, reads from it. **Reworded 2026-12-20** (Marco):
+      it was an OCR close-up (the arm moves in, OCR reads the title line), which
+      from the table's edge can neither get close enough for OCR nor move a
+      reflection off a card
+      ([DESIGN 2.2](DESIGN.md#22-why-not-ocr-as-the-primary-recogniser)).
 
 ## Phase 2: picking
 
@@ -1205,10 +1221,11 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
 - **Sleeve glare** is the main practical risk. Mitigated by matte sleeves,
   diffuse lighting with no lamp low at the side of the mat, the headlight, and
   the red outline of 2.6, so a person moves the lamp or the card and looks
-  again. The multi-pose sweep was dropped, since this arm cannot move the
-  camera far enough ([DESIGN 6](DESIGN.md#6-glare-handling)). Phase 0
-  measured it: the gate's three misses of 155 were all under a desk lamp
-  low at the side.
+  again. The side-to-side sweep was dropped, since this arm cannot move the
+  camera sideways far enough; if 1.7 shows glare costs cards, a second look
+  from a pose pulled back from the mat (1.8) moves a reflection about 5 cm
+  ([DESIGN 6](DESIGN.md#6-glare-handling)). Phase 0 measured it: the gate's
+  three misses of 155 were all under a desk lamp low at the side.
 - **Custom-art proxies** would be invisible to a Scryfall-derived database.
   Mitigated by the enrollment pass, which finds them explicitly.
 - **Draft pacing.** Eight humans will not wait patiently. The per-pick ritual
