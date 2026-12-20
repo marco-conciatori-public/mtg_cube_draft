@@ -42,6 +42,9 @@ panel, and whatever does not add up a doubt, which the same look again confirms.
 was deployed that night, and Marco's looks at the robot closed 2.6 and 3.1 to 3.3, after two
 fixes his first looks called for. Then 3.4 the same night: UNDO on the panel takes back
 the last look (Marco's choice over a pool editor or renaming a pick), deployed at once.
+Marco's first looks at it brought two more, deployed too: LOOK again after a card it
+cannot read picks from the cards read (2.6 amended), and the names written on the
+picture's cards, toggled by a tap on it.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -129,14 +132,17 @@ having its wrist at its stop. The same measurement ruled out the glare sweep: tu
 moves the camera about 2 cm before a marker leaves the frame, which moves a lamp's reflection
 by 1 to 2 cm, against a card 6.3 cm wide. 1.5 is reworded accordingly.
 
-**Next action:** 3.4 at the robot. On it since 2026-12-20: Jetson repo e55072e
-(`mtg_cube_draft` cf177bf), RDK X3 repo 370d6b3, the three notices and 134 card clips.
-There:
+**Next action:** 3.4 at the robot. On it since 2026-12-20: Jetson repo b7225dd,
+RDK X3 repo 605788b, the three notices and 134 card clips. There:
 - No UNDO before the first look.
 - After a pick, UNDO tapped twice shows "Taken back" under its pack and pick, and LOOK
   again picks from the same pool.
 - A doubt confirmed by mistake, taken back, is a doubt again on the next look.
 - UNDO again takes back the look before.
+- A card covered: LOOK says "Fix it, or LOOK again to skip it.", and LOOK again picks
+  from the rest, "Picked without the card in red."
+- After a look, a tap on the picture writes the names on the cards and another takes them
+  off; the X beside DRAFTING opens the app, as does a tap on the picture while parking.
 
 Without the robot: 3.5, the draft kept on disk. 1.7's enrollment and 2.3's ratings are [M], and
 so is copying the clips to the robot as more are recorded. Entering the sub-mode
@@ -1048,6 +1054,10 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       with a card face down heard at the robot.
       **Done 2026-12-20**: recorded and copied, and heard at the robot on a
       look with a card it could not read.
+      **Amended 2026-12-20 (Marco)**: it asks once. LOOK again at the same
+      pack with the card still unread picks from the cards read, so a card
+      that never reads does not stop the draft
+      ([DESIGN 7](DESIGN.md#7-signalling-the-pick)). Jetson repo b7225dd.
 
 ## Phase 3: draft state machine
 
@@ -1106,6 +1116,11 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       rare errors ([DESIGN 9](DESIGN.md#9-draft-state)). `mtg_cube_draft`
       cf177bf, `robot_link` 090041c, RDK X3 repo 370d6b3, Jetson repo
       e55072e.
+      **Two more from Marco's first looks at it** (2026-12-20, Jetson repo
+      b7225dd, `robot_link` 034c134): LOOK again after a card it cannot
+      read picks without it (2.6, amended), and the names on the picture's
+      cards, toggled by a tap on it, with the app now behind an X beside
+      DRAFTING ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
 - [ ] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.
       With every capture and each card's name, distance and margin, for
       debugging from the PC, since the panel does not show them (1.6).

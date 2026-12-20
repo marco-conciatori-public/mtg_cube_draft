@@ -885,6 +885,41 @@ Priority order, since 2026-12-13 (Marco):
    past its edge are not read at all, not even as unreadable, and the
    parking comes back instead.
 
+   **Asked once: LOOK again goes on without it (Marco, 2026-12-20).** At
+   the robot Marco covered a card and tapped LOOK again and again,
+   expecting the second tap to go on; the robot asked every time, and
+   only taking the hand away ended it. A card that never reads (a damaged
+   one, a foil whose glare stays) would stop the draft the same way. The
+   table has been asked, in red and out loud, so a second look at the
+   same pack with the card still unread is its answer, and the robot picks
+   from the cards it read. Only the look right after the one that asked:
+   UNDO, NEW DRAFT, a doubt or another pack in between, and it asks again.
+   The note under the first says so, "Fix it, or LOOK again to skip it."
+   ("skip" rather than "pick without", to keep it on two lines of the
+   landscape strip), and under the pick then "Picked without the card in
+   red."; the log line says "pick without the unreadable". The first
+   look still does not guess: a card fixed in between is weighed with the
+   rest.
+
+   **Names on the cards (Marco, 2026-12-20).** The names list beside the
+   picture has no room in the landscape strip. Instead each look's status
+   says where its cards lie (`spots`: centre and width as fractions of the
+   picture, which is the whole sheet from above, and the kind of outline),
+   and the panel can write each name on its card, in the outline's colour,
+   "?" on one it could not read, on a dark band, up to three lines a
+   little wider than the card: the small type, or a 2.1 mm one where a
+   word does not fit, since the portrait picture's cards are about 9 mm
+   wide. Off by default, so the outlines stay clear to check, and a tap on
+   the picture turns them on and off (Marco's choice over a NAMES button
+   in a corner: the picture is the largest target there is). A tap there
+   used to open the app; that is now an X at the right of the strip's
+   DRAFTING, always there while drafting. Not on the picture's corner: a
+   button big enough to hit covers part of a card, more than the marker's
+   white patch. The names show only while ready after a look that saw the
+   whole mat. Parking or looking, the picture is live or about to change
+   and the names would not match it, so a tap on it opens the app as
+   before.
+
    The two halves answer different questions. The name says which card; the
    picture says where it is, and whoever takes it out of the pack for the robot
    finds it by position faster than by reading the titles of 15 cards. The
@@ -954,7 +989,9 @@ rather than guessing: outlined in red on the panel, with a line saying it cannot
 be read, and out loud too once that one fixed clip is recorded. The red outline
 does better than the spoken "the card on the left" first planned, which is vague
 on a mat of 15. A robot that asks for help reads as competent; a robot that
-confidently drafts a card that is not there does not.
+confidently drafts a card that is not there does not. It asks once: the same pack
+looked at again with the card still unread is the table's answer, and it picks from
+the cards it read (since 2026-12-20, above).
 
 The spoken line is one of a few fixed **notices** the clip recorder takes
 besides the cards (since 2026-12-20): a `[notices]` table in its config,
