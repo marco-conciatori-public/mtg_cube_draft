@@ -52,7 +52,9 @@ entering resumes the last draft if it has picks left and changed within 3 hours.
 which cut down to the cube runs in numpy in 0.1 ms, so phase 4 needs no new dependency on
 the robot ([DESIGN 8](DESIGN.md#8-pick-engine)). Then 4.2: it is a pick engine, chosen in
 config, with its weights built on the PC and kept out of git; the pick order stays the
-default until 4.3.
+default until 4.3. On 2026-12-21 Marco's tests at the robot closed 3.4 and 3.5, and so phase 3.
+The first drafts copied to the PC showed one look counting a card that was not there, fixed
+and deployed the same evening ([DESIGN 2](DESIGN.md#2-recognition-approach), step 5).
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -75,7 +77,7 @@ Jetson app drives it in the drafting sub-mode (`card_drafting/` in the Jetson
 repo), after the library's own focus sweep (`runtime/focus_sweep.py`).
 Since 4.2, `offline/build_draft_model.py` writes CubeCobra's draftbot cut down to the cube,
 `data/cube/draft_model.npz`, for `runtime/draft_model.py`.
-566 tests passing, including a round trip
+567 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -153,28 +155,16 @@ reflection. 1.8 is reworded to the pulled-back look, still only if 1.7 shows gla
 [DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)). From the
 user-controlled mode, "next mode" now enters the drafting, so the way to it no longer passes through
 the vision sub-mode, whose tracking could drive the wheels with the robot on the table by the mat;
-the way to vision passes through the drafting instead. RDK X3 repo 3f21814, not deployed yet: the
-robot was off.
+the way to vision passes through the drafting instead. RDK X3 repo 3f21814.
 
-**Next action:** 3.4's last check and 3.5 at the robot, both deployed 2026-12-20: Jetson
-repo d0d5792 (`mtg_cube_draft` 4b4dafb), RDK X3 repo 4db55d2. Before them, deploy the
-drafting-first order, RDK X3 repo 3f21814 (`git pull`, then `systemctl restart robot_control`),
-and check that "next mode" from the user-controlled mode enters the drafting.
-- 3.4 (the rest of its list worked on 2026-12-20): with one player, a card taken out
-  of a pack the robot made no pick from is "I count 12 cards, I expected 13.", and
-  LOOK again goes on.
-- 3.5: leave the sub-mode mid-draft and enter again, and the strip says "Resumed" under
-  the pack and pick, with the cards drafted; the next look goes on with the same pool.
-  The same after `systemctl --user restart robot_main` mid-draft, and UNDO still takes
-  back the look before it.
-- 3.5: NEW DRAFT, then leave and enter: an empty draft.
-- 3.5: after a few looks, copy the draft to the PC, `scp -r
-  jetson@192.168.1.6:GIT/voice_robot_interaction/mtg_cube_draft/data/drafts data/`,
-  and check that `log.jsonl` and the `look_NNNN.jpg` there match the looks.
+**Next action:** the drafting-first order, at the robot. RDK X3 repo 3f21814 is pulled there
+since 2026-12-21 but not running yet: it needs "Restart app" on the panel, or the next power-up
+(the restart folds the arm, so it is left to someone at the robot). Then "next mode" from the
+user-controlled mode should enter the drafting, with no vision tracking on the way.
 
-Without the robot: 4.3, the draftbot against the pick order on the drafts recorded since 3.5,
-once some are copied to the PC. 1.7's enrollment and 2.3's ratings are [M], and
-so is copying the clips to the robot as more are recorded.
+Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
+4.3 needs whole drafts recorded: the two of 2026-12-21 are the same pack, ten looks in all.
+2.3's ratings are [M], and so is copying the clips to the robot as more are recorded.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides).
 
 **Blocked on:** nothing.
@@ -1140,7 +1130,7 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       said it already picked; a card covered, a card of the pool put back
       and a pack short of a new one's count were doubts; the same doubt
       twice went on; and the players followed the taps while parking.
-- [ ] 3.4 Correction path: a "that's wrong" input (a touch panel button)
+- [x] 3.4 Correction path: a "that's wrong" input (a touch panel button)
       that re-runs recognition or lets a human fix the pool.
       **Built and deployed 2026-12-20, waiting on a test at the robot**,
       as UNDO rather than either (Marco's choice): two taps at the
@@ -1160,7 +1150,10 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       player, a card taken out of a pack the robot made no pick from went
       to the next pick unwarned and lost this one; now it is a doubt, as
       with more players ([DESIGN 9](DESIGN.md#9-draft-state)).
-- [ ] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.
+      **Done 2026-12-21**: at the robot, with one player, that card taken
+      out was "I count 12 cards, I expected 13.", and put back, the draft
+      went on.
+- [x] 3.5 Draft log persisted to disk, so a crash mid-draft is recoverable.
       With every capture and each card's name, distance and margin, for
       debugging from the PC, since the panel does not show them (1.6).
       **Built 2026-12-20, waiting on the robot**: each draft a numbered
@@ -1174,6 +1167,16 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       ends a draft for good ([DESIGN 9](DESIGN.md#9-draft-state)).
       `mtg_cube_draft` d73bcaa and f719675, `robot_link` 49d8a62, Jetson
       repo f2a970d, RDK X3 repo 4db55d2.
+      **Done 2026-12-21**: Marco left mid-draft and entered again, and the
+      draft was resumed; NEW DRAFT ended it and the next look started
+      another. `robot_main` restarted mid-draft resumed too, the panel
+      saying so, and UNDO takes the looks back from the states the robot
+      kept (tried on the PC). The two drafts' logs and photographs match
+      the looks, but for one: a guess across two read cards counted as a
+      13th card on a mat of 12, so the pack passed for the one before and
+      its pick was dropped. Fixed in 53a699c, deployed with Jetson repo
+      e2b6427; that photograph now gives 12 cards on the Jetson, and the
+      draft gone over on the PC keeps the pick.
 
 ## Phase 4: real draft bot
 

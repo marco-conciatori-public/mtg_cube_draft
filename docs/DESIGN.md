@@ -81,6 +81,15 @@ the markers in dimmer light ([13](#13-open-questions)):
    Repeat until a pass accepts nothing. A cube holds one copy of each card, so
    a name accepted twice is kept once, the closer match.
 
+   What was rejected on the way counts as a card not read only if at most half
+   of it lies on the cards read, **all of them together**. Two cards whose faces
+   run into one blob leave a guess across both, before either is read: at the
+   robot one had 49% of itself on one card and 38% on the other, so judged card
+   by card it stood as a 13th on a mat of 12, and the draft, which places a pack
+   by its count, lost a pick (2026-12-21). No card overlaps another on the mat,
+   so there is room between the two cases: the cards truly unread in the 0.7
+   photographs had at most 20% of themselves on others.
+
 ### 2.1 Why not a fine-tuned object detector
 
 Rejected. The blocker is the retraining treadmill: cube lists change often, and
