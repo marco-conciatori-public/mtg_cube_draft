@@ -158,13 +158,15 @@ the vision sub-mode, whose tracking could drive the wheels with the robot on the
 the way to vision passes through the drafting instead. RDK X3 repo 3f21814, seen working
 at the robot on 2026-12-21.
 
-**Next action:** what is deployed since 2026-12-21 and not yet seen at the robot:
-- UNDO right after entering again, on a resumed draft (tried on the PC only).
-- NEW DRAFT, then leave and enter with no look in between: an empty draft, no "Resumed".
-- The panel's last changes (Jetson repo aac8de7 to 37b194e): the players' "-" grey at 1 and "+"
-  at 16, a tap on the grey one doing nothing; one line on the last look, with no list of names.
-- Longer, and what 4.3 needs too: a whole draft with one player, three packs down to the last card.
-  The change to packs 2 and 3 and the end of a draft have only been seen in the tests.
+**Next action:** at the robot, a whole draft with one player, three packs down to the last card.
+The change to packs 2 and 3 and the end of a draft have only been seen in the tests, and 4.3 needs
+the packs it records. What else was deployed on 2026-12-21 was seen working that night: UNDO on a
+resumed draft, NEW DRAFT then leaving and entering (an empty draft), and the panel's last changes
+(Jetson repo aac8de7 to 37b194e).
+
+Open to Marco: a tap beside the strip's buttons opens the app, whose STOP covers the place of the
+players' "+", so the next quick tap leaves the drafting. The robot's log has a STOP 0.4 s after the
+last "+" on 2026-12-21, which looks like it.
 
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
 4.3 needs whole drafts recorded: the two of 2026-12-21 are the same pack, ten looks in all.
