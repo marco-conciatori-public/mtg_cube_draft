@@ -175,9 +175,9 @@ To deploy when the robot is on, the Jetson only (`git pull`, then `systemctl --u
 robot_main`): the vision mode's "target reached" jingle at the end of a draft, after its last pick is
 said (Marco, Jetson repo aed361f). Heard in the whole draft, or in six looks after NEW DRAFT: three
 cards one at a time, alone on the mat, LOOK twice at each to confirm the count.
-With the same pull, CubeCobra's draftbot as the pick engine (4.3): first `scp` the PC's
-`data/cube/draft_model.npz` into the submodule's `data/cube/`, since without it the drafting does
-not start, then `git submodule update --init --recursive` after the pull.
+With the same pull, CubeCobra's draftbot as the pick engine (4.3, Jetson repo de9c439): first
+`scp` the PC's `data/cube/draft_model.npz` into the submodule's `data/cube/`, since without it the
+drafting does not start, then `git submodule update --init --recursive` after the pull.
 
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
 2.3's ratings are [M], and so is copying the clips to the robot as more are recorded.
@@ -1233,8 +1233,9 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       CubeCobra's draftbot, with the pick order kept for a card it does not
       know ([DESIGN 8](DESIGN.md#8-pick-engine)). Switching was as above, and a
       test now checks that the model built on the PC knows every card of the
-      pick order. **Waiting on the robot**: the model's file copied there, and
-      the pull deployed (status block).
+      pick order. `mtg_cube_draft` f944e15, Jetson repo de9c439.
+      **Waiting on the robot**: the model's file copied there, and the pull
+      deployed (status block).
 
 ## Phase 5: arm pointing
 
