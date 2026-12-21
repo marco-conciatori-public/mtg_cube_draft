@@ -1247,7 +1247,8 @@ it runs in numpy.** Easier than any option above, so the lighter-weight alternat
   ones for all 16, with a largest difference of 0.7% of a value (CubeCobra scales by the value
   above 1); float64 gives the same, so the difference is in the reference, which was probably
   computed with the TF32 matrix products TensorFlow uses by default on the A10G GPU it trains on.
-- **How it picks, against `PickOrder` (a first look; 4.3 is the real comparison).** With an empty
+- **How it picks, against `PickOrder` (a first look; 4.3 was to be the real comparison, and was
+  skipped).** With an empty
   pool its order has a rank correlation of 0.74 with Elo, and its top ten are the same power and
   fast mana. In the simulation above (40 drafts, the seven other seats by Elo with noise), its 45
   picks fit its two main colours 71% of the time against 65% for Elo with the 0.1 bonus in the
@@ -1293,6 +1294,27 @@ picks is `engine` in `configs/pick_engine.toml` (`pick_engine.from_config`), the
   last would. The rule earns its keep with a rating someone gives the card by hand in the pick
   order, which 2.3's ratings will be. A card neither the model nor the pick order knows comes
   last.
+
+**The draftbot picks since 4.3 (Marco, 2026-12-21), without the comparison on recorded packs.**
+4.3 was to replay the robot's recorded looks through both engines before switching, but the
+comparison could only ever have ended in a judgement of picks, not a pass mark: the pick order is
+no ground truth to score the model against, and both engines answer the same question from the
+same oracle ids, so nothing about the recognition or the draft's handling of a pack could tell them
+apart. The recordings were also thin (two drafts of one pack, with almost empty pools, where the
+model's reading of the pool shows least), and replaying them only ever compares one pick at a time
+with `PickOrder`'s pool, since every later pack already lacks `PickOrder`'s picks. Against that,
+the model is CubeCobra's own, trained on its cube drafts, and 4.1's simulations already showed it
+staying in its colours with no bonus. Whole drafts at the table will show its picks anyway.
+
+- **Going back is one config value.** `engine = "pick_order"` in `configs/pick_engine.toml`, since
+  the Jetson app builds whichever engine it names (`pick_engine.from_config`), and the pick order
+  stays committed, as the model's fallback for a card it does not know.
+- **No fallback to the pick order when the model's file is missing.** The drafting stops on
+  entering with the error saying how to make the file, as it does without the hash database. A
+  quiet fallback would leave the robot drafting by Elo while everyone believes it is the model.
+- **A stale model shows on the PC.** A test checks that the model built there knows every card of
+  the pick order, both built from one cube list, so a model left behind by a cube rotation fails the
+  tests before it is copied to the robot.
 
 ## 9. Draft state
 

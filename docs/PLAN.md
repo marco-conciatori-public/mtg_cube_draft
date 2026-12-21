@@ -55,6 +55,9 @@ config, with its weights built on the PC and kept out of git; the pick order sta
 default until 4.3. On 2026-12-21 Marco's tests at the robot closed 3.4 and 3.5, and so phase 3.
 The first drafts copied to the PC showed one look counting a card that was not there, fixed
 and deployed the same evening ([DESIGN 2](DESIGN.md#2-recognition-approach), step 5).
+Then 4.3, by Marco's call the same evening: CubeCobra's draftbot is the pick engine, without the
+comparison on recorded packs ([DESIGN 8](DESIGN.md#8-pick-engine)); it reaches the robot when the
+robot is next on.
 
 **Repo state:** package skeleton in place with the `offline/` and `runtime/`
 split, project-root path helper, TOML config loader, ruff wired up. Python 3.12
@@ -76,8 +79,8 @@ since 1.2 it is deployed there as a submodule of the Jetson repo. Since 1.4 the
 Jetson app drives it in the drafting sub-mode (`card_drafting/` in the Jetson
 repo), after the library's own focus sweep (`runtime/focus_sweep.py`).
 Since 4.2, `offline/build_draft_model.py` writes CubeCobra's draftbot cut down to the cube,
-`data/cube/draft_model.npz`, for `runtime/draft_model.py`.
-567 tests passing, including a round trip
+`data/cube/draft_model.npz`, for `runtime/draft_model.py`, which picks since 4.3.
+568 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -159,10 +162,10 @@ the way to vision passes through the drafting instead. RDK X3 repo 3f21814, seen
 at the robot on 2026-12-21.
 
 **Next action:** at the robot, a whole draft with one player, three packs down to the last card.
-The change to packs 2 and 3 and the end of a draft have only been seen in the tests, and 4.3 needs
-the packs it records. What else was deployed on 2026-12-21 was seen working that night: UNDO on a
-resumed draft, NEW DRAFT then leaving and entering (an empty draft), and the panel's last changes
-(Jetson repo aac8de7 to 37b194e).
+The change to packs 2 and 3 and the end of a draft have only been seen in the tests, and it will be
+the first draft picked by CubeCobra's draftbot (4.3). What else was deployed on 2026-12-21 was
+seen working that night: UNDO on a resumed draft, NEW DRAFT then leaving and entering (an empty
+draft), and the panel's last changes (Jetson repo aac8de7 to 37b194e).
 
 Seen working there the same night: entering the drafting switches the screen to it at once, and
 only the X opens the app meanwhile (Jetson repo 2bf65e7). To see there still: a bar moving on the
@@ -172,9 +175,11 @@ To deploy when the robot is on, the Jetson only (`git pull`, then `systemctl --u
 robot_main`): the vision mode's "target reached" jingle at the end of a draft, after its last pick is
 said (Marco, Jetson repo aed361f). Heard in the whole draft, or in six looks after NEW DRAFT: three
 cards one at a time, alone on the mat, LOOK twice at each to confirm the count.
+With the same pull, CubeCobra's draftbot as the pick engine (4.3): first `scp` the PC's
+`data/cube/draft_model.npz` into the submodule's `data/cube/`, since without it the drafting does
+not start, then `git submodule update --init --recursive` after the pull.
 
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
-4.3 needs whole drafts recorded: the two of 2026-12-21 are the same pack, ten looks in all.
 2.3's ratings are [M], and so is copying the clips to the robot as more are recorded.
 Still open to Marco's veto from 0.10: the mat's dark field (enrollment decides).
 
@@ -1217,13 +1222,19 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       brand-new card's CubeCobra Elo says little, so a rating by hand is what
       makes it count. Built for the current cube: 540 of 540 cards known,
       3.6 MB, 0.1 ms a pick.
-- [ ] 4.3 Compare against the static list on recorded packs before switching the
+- [x] 4.3 Compare against the static list on recorded packs before switching the
       default. The drafts 3.5 keeps (`data/drafts`, each look's cards and pool)
       are the recorded packs. Switching is then: `engine = "draft_model"`, the
       Jetson app building its engine with `pick_engine.from_config()` instead of
       `PickOrder.from_config()`, `draft_model.npz` copied into the submodule's
       `data/cube/`, and that copy added to `docs/jetson_setup.md` in the Jetson
       repo beside the hash database's.
+      **Switched 2026-12-21, without the comparison** (Marco): the engine is
+      CubeCobra's draftbot, with the pick order kept for a card it does not
+      know ([DESIGN 8](DESIGN.md#8-pick-engine)). Switching was as above, and a
+      test now checks that the model built on the PC knows every card of the
+      pick order. **Waiting on the robot**: the model's file copied there, and
+      the pull deployed (status block).
 
 ## Phase 5: arm pointing
 

@@ -2,8 +2,9 @@
 # DESIGN.md section 8). Not a script config: the robot's drafting reads it, and the tests on the PC.
 
 # Which engine picks: "pick_order", the static pick order below, or "draft_model", CubeCobra's
-# draftbot. The pick order until PLAN 4.3 has compared the two on recorded packs.
-engine = "pick_order"
+# draftbot (PLAN 4.3). The draft model needs its file on the robot, see draft_model below; the
+# pick order is committed, so it works on any checkout.
+engine = "draft_model"
 
 # --- the static pick order -----------------------------------------------------------------
 # The pick order: one row per card with its name, colour identity, rating and oracle id. Written

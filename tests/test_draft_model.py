@@ -225,8 +225,24 @@ def _engine_config(tmp_path: Path, engine: str) -> Path:
     return config_path
 
 
-def test_the_shipped_config_picks_by_the_pick_order_until_4_3():
-    assert isinstance(pick_engine.from_config(), PickOrder)
+def test_the_shipped_config_picks_by_the_draft_model():
+    # The parameter, not from_config(): the model file is gitignored, and this must hold on a fresh clone.
+    assert pick_engine.load_parameters()['engine'] == pick_engine.DRAFT_MODEL_ENGINE
+
+
+def test_the_shipped_draft_model_knows_every_card_of_the_pick_order():
+    """
+    What the robot will load. Both are built from one cube list, so a card the model does not know means
+    one of them is stale. ``data/`` is gitignored, so this is skipped until the model is built.
+    """
+    model_path = paths.from_root(pick_engine.load_parameters()['draft_model'])
+    if not model_path.is_file():
+        pytest.skip(f'No draft model at "{model_path}". Run build_draft_model.py first.')
+
+    engine = pick_engine.from_config()
+
+    assert isinstance(engine, DraftModel)
+    assert engine.unknown == []
 
 
 def test_the_config_can_name_the_draft_model(tmp_path):
