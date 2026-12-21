@@ -1024,8 +1024,18 @@ Priority order, since 2026-12-13 (Marco):
    button big enough to hit covers part of a card, more than the marker's
    white patch. The names show only while ready after a look that saw the
    whole mat. Parking or looking, the picture is live or about to change
-   and the names would not match it, so a tap on it opens the app as
-   before.
+   and the names would not match it, so a tap on it does nothing.
+
+   **Only the X opens the app, and entering shows the drafting (Marco,
+   2026-12-21).** A tap beside a button used to open the app, as on the
+   eyes. The app's STOP covers the place of the landscape strip, so
+   tapping the players' "+" quickly, one tap beside it and the next one on
+   STOP left the drafting. While drafting, a tap outside the buttons now
+   does nothing. And the mode is changed from the app's pages, which used
+   to stay up to 20 s over the drafting screen, hiding the camera and the
+   parking instruction: entering now switches to it at once. Only entering
+   does, so the app opened with the X stays as long as it is used. The way
+   on to the vision sub-mode is then the X first.
 
    **No list of names in the strip (Marco, 2026-12-21).** It went, in both
    orientations. Under a pick it had room for three names at most in
