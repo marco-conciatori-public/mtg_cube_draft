@@ -226,10 +226,7 @@ def _match(name: str, distance: int, centre_mm: tuple[float, float]) -> CardMatc
     )
 
 
-def test_each_unread_card_is_reported_once_and_a_read_one_never():
-    """A blob is tried seed by seed, so one unreadable card can leave several rejections, and a
-    card that was read in the end can leave some from before."""
-    accepted = _match('Read', distance=40, centre_mm=(100.0, 100.0))
+def _recognition(cards: list[CardMatch], rejected: list[CardMatch]) -> Recognition:
     location = MatLocation(
         homography=numpy.eye(3),
         markers_found=[0],
@@ -237,20 +234,42 @@ def test_each_unread_card_is_reported_once_and_a_read_one_never():
         markers_duplicated=[],
         reprojection_error_mm=0.0,
     )
-    recognition = Recognition(
-        location=location,
-        cards=[accepted],
+
+    return Recognition(location=location, cards=cards, rejected=rejected, seconds=1.0, searches=4)
+
+
+def test_each_unread_card_is_reported_once_and_a_read_one_never():
+    """A blob is tried seed by seed, so one unreadable card can leave several rejections, and a
+    card that was read in the end can leave some from before."""
+    recognition = _recognition(
+        cards=[_match('Read', distance=40, centre_mm=(100.0, 100.0))],
         rejected=[
             _match('Early guess', distance=75, centre_mm=(104.0, 98.0)),  # the read card, before it was read
             _match('Second seed', distance=80, centre_mm=(252.0, 101.0)),
             _match('First seed', distance=72, centre_mm=(250.0, 100.0)),
             _match('Alone', distance=90, centre_mm=(380.0, 230.0)),
         ],
-        seconds=1.0,
-        searches=4,
     )
 
     assert [spot.name for spot in recognition.unread] == ['First seed', 'Alone']
+
+
+def test_a_guess_across_two_read_cards_is_not_a_card_unread():
+    """Two cards whose faces ran into one blob leave a guess between them, before either is read:
+    under half of it on each, nearly all of it on the two together. Counted as a card, it made a
+    pack of 12 one of 13 at the robot and lost the draft's last pick (2026-12-21, these poses)."""
+    recognition = _recognition(
+        cards=[
+            _match('Above', distance=40, centre_mm=(136.8, 151.6)),
+            _match('Below', distance=16, centre_mm=(139.1, 247.0)),
+        ],
+        rejected=[
+            _match('Between', distance=72, centre_mm=(134.4, 195.4)),
+            _match('Beside', distance=74, centre_mm=(193.0, 200.0)),  # its edge on both, as laid askew
+        ],
+    )
+
+    assert [spot.name for spot in recognition.unread] == ['Beside']
 
 
 # ----------------------------------------------------------------------------------------- a second chance

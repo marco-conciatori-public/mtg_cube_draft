@@ -46,7 +46,9 @@ _PARAMETERS_FILE = 'card_recogniser.toml'
 # An accepted card is erased from the face mask as a sleeve plus this much all round, so that
 # its own edges, glare on its sleeve or a sliver of dark border cannot come back as a blob.
 _ERASE_MARGIN_MM = 4.0
-# Two acceptances sharing more than this fraction of a card's area are the same card.
+# Two acceptances sharing more than this fraction of a card's area are the same card, and a rejection
+# with more than this of it on accepted cards is no card of its own. On the 0.7 photos and the first
+# draft at the robot, the cards truly unread had at most 0.2 of theirs on others, a guess across two 0.87.
 _SAME_CARD_OVERLAP = 0.5
 
 
@@ -322,7 +324,10 @@ def _unread(rejected: list[CardMatch], cards: list[CardMatch]) -> list[CardMatch
     """Recognition.unread, for a recognition still being put together."""
     spots: list[CardMatch] = []
     for match in sorted(rejected, key=lambda candidate: candidate.distance):
-        if any(_overlap(match, card) > _SAME_CARD_OVERLAP for card in cards):
+        # By the read cards together, not one at a time: two whose faces ran into one blob leave a
+        # guess across both, half on each. No card lies over another, so a guess mostly on read
+        # cards is none, and counted as one it makes the draft's pack a card too many.
+        if sum(_overlap(match, card) for card in cards) > _SAME_CARD_OVERLAP:
             continue
         if any(_overlap(match, spot) > _SAME_CARD_OVERLAP for spot in spots):
             continue
