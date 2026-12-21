@@ -155,12 +155,16 @@ reflection. 1.8 is reworded to the pulled-back look, still only if 1.7 shows gla
 [DESIGN 10.3](DESIGN.md#103-drafting-is-an-exclusive-sub-mode-of-the-autonomous-mode)). From the
 user-controlled mode, "next mode" now enters the drafting, so the way to it no longer passes through
 the vision sub-mode, whose tracking could drive the wheels with the robot on the table by the mat;
-the way to vision passes through the drafting instead. RDK X3 repo 3f21814.
+the way to vision passes through the drafting instead. RDK X3 repo 3f21814, seen working
+at the robot on 2026-12-21.
 
-**Next action:** the drafting-first order, at the robot. RDK X3 repo 3f21814 is pulled there
-since 2026-12-21 but not running yet: it needs "Restart app" on the panel, or the next power-up
-(the restart folds the arm, so it is left to someone at the robot). Then "next mode" from the
-user-controlled mode should enter the drafting, with no vision tracking on the way.
+**Next action:** what is deployed since 2026-12-21 and not yet seen at the robot:
+- UNDO right after entering again, on a resumed draft (tried on the PC only).
+- NEW DRAFT, then leave and enter with no look in between: an empty draft, no "Resumed".
+- The panel's last changes (Jetson repo aac8de7 to 37b194e): the players' "-" grey at 1 and "+"
+  at 16, a tap on the grey one doing nothing; one line on the last look, with no list of names.
+- Longer, and what 4.3 needs too: a whole draft with one player, three packs down to the last card.
+  The change to packs 2 and 3 and the end of a draft have only been seen in the tests.
 
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
 4.3 needs whole drafts recorded: the two of 2026-12-21 are the same pack, ten looks in all.
