@@ -1047,6 +1047,15 @@ Priority order, since 2026-12-13 (Marco):
    with the Jetson down or out of reach. Only the bar is drawn again, 0.1 ms
    a frame on the Jetson, which is reading the cards meanwhile.
 
+   **A sound at the end of the draft (Marco, 2026-12-21).** The vision
+   mode's "target reached" jingle, once the robot has its last pick: the
+   last round's pack down to one card, and that card read. The Jetson sends
+   it on the voice's queue, so it follows "I pick ..." rather than playing
+   over it, which a command to the RDK X3 to play its own copy could not
+   promise. Once per draft: not when the last card is looked at again, but
+   again after an UNDO. A table that takes the last card without a look, or
+   ends with NEW DRAFT, does not hear it.
+
    **No list of names in the strip (Marco, 2026-12-21).** It went, in both
    orientations. Under a pick it had room for three names at most in
    portrait and none in landscape, and while the robot looked again it

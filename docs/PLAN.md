@@ -168,6 +168,11 @@ Seen working there the same night: entering the drafting switches the screen to 
 only the X opens the app meanwhile (Jetson repo 2bf65e7). To see there still: a bar moving on the
 grey LOOK while the robot starts or looks (7caab51, deployed, [DESIGN 7](DESIGN.md#7-signalling-the-pick)).
 
+To deploy when the robot is on, the Jetson only (`git pull`, then `systemctl --user restart
+robot_main`): the vision mode's "target reached" jingle at the end of a draft, after its last pick is
+said (Marco, Jetson repo aed361f). Heard in the whole draft, or in six looks after NEW DRAFT: three
+cards one at a time, alone on the mat, LOOK twice at each to confirm the count.
+
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
 4.3 needs whole drafts recorded: the two of 2026-12-21 are the same pack, ten looks in all.
 2.3's ratings are [M], and so is copying the clips to the robot as more are recorded.
