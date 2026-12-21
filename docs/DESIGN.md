@@ -957,8 +957,8 @@ Priority order, since 2026-12-13 (Marco):
    and the pick can join it without changing the frames. The warp runs at
    twice the size and is then shrunk by averaging: a warp only samples, and
    the capture's near edge has about twice the pixels per millimetre the
-   panel shows. The names list beside it follows the picture's rows, worked
-   out in mat millimetres. The parking keeps the raw camera view, since what
+   panel shows. A look's cards are listed by the picture's rows, worked out
+   in mat millimetres. The parking keeps the raw camera view, since what
    it shows is where the mat sits in the frame, and so does a look that finds
    no mat, since there is nothing to warp and the raw view shows what went
    wrong.
@@ -967,11 +967,10 @@ Priority order, since 2026-12-13 (Marco):
    on it asks the pick engine ([8](#8-pick-engine)) for the pick. The
    Jetson outlines it three times as thick as the others, in cyan, since
    green, red and amber already mean read, unread and parking. The panel
-   writes its name under LOOK in the same cyan, and colours it in the names
-   list too. The name takes the largest of three sizes that holds it whole.
-   In the landscape strip, three lines of the large type hold 280 of the
-   cube's 540 names and the middle size 504; the normal size takes the
-   rest. The pick shows only while the drafting is ready: once another
+   writes its name under LOOK in the same cyan. The name takes the largest
+   of three sizes that holds it whole. In the landscape strip, three lines
+   of the large type hold 280 of the cube's 540 names and the middle size
+   504; the normal size takes the rest. The pick shows only while the drafting is ready: once another
    look is asked for, it is out of date. Since 3.1 the pack is weighed
    against the robot's pool, and the strip shows the pack and pick numbers
    above the pick ([9](#9-draft-state)).
@@ -1018,6 +1017,12 @@ Priority order, since 2026-12-13 (Marco):
    whole mat. Parking or looking, the picture is live or about to change
    and the names would not match it, so a tap on it opens the app as
    before.
+
+   **No list of names in the strip (Marco, 2026-12-21).** It went, in both
+   orientations. Under a pick it had room for three names at most in
+   portrait and none in landscape, and while the robot looked again it
+   showed the pack before's. The strip keeps the look's one line: how many
+   cards, the seconds, the players.
 
    The two halves answer different questions. The name says which card; the
    picture says where it is, and whoever takes it out of the pack for the robot
