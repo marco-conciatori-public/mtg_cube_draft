@@ -164,9 +164,9 @@ the packs it records. What else was deployed on 2026-12-21 was seen working that
 resumed draft, NEW DRAFT then leaving and entering (an empty draft), and the panel's last changes
 (Jetson repo aac8de7 to 37b194e).
 
-To see there first, a minute: "next mode" on the panel's Controls page switches the screen to the
-drafting at once, and while drafting only the X opens the app (Jetson repo 2bf65e7, deployed
-2026-12-21, [DESIGN 7](DESIGN.md#7-signalling-the-pick)).
+Seen working there the same night: entering the drafting switches the screen to it at once, and
+only the X opens the app meanwhile (Jetson repo 2bf65e7). To see there still: a bar moving on the
+grey LOOK while the robot starts or looks (7caab51, deployed, [DESIGN 7](DESIGN.md#7-signalling-the-pick)).
 
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
 4.3 needs whole drafts recorded: the two of 2026-12-21 are the same pack, ten looks in all.

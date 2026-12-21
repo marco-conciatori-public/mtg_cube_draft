@@ -1037,6 +1037,16 @@ Priority order, since 2026-12-13 (Marco):
    does, so the app opened with the X stays as long as it is used. The way
    on to the vision sub-mode is then the X first.
 
+   **A bar moves while the robot works (Marco, 2026-12-21).** Starting takes
+   some 12 to 16 s for the focus alone and a look 8 to 16 s, with every
+   button grey and the picture still, which looks stuck to whoever does not
+   know the robot. Along the foot of the grey LOOK, where one looks for
+   whether it can be tapped, a short bar goes from end to end and back. It
+   does not fill up: a look can take twice as long as another, so it would
+   be a guess, stopping short or jumping. It never moves on an old state
+   with the Jetson down or out of reach. Only the bar is drawn again, 0.1 ms
+   a frame on the Jetson, which is reading the cards meanwhile.
+
    **No list of names in the strip (Marco, 2026-12-21).** It went, in both
    orientations. Under a pick it had room for three names at most in
    portrait and none in landscape, and while the robot looked again it
