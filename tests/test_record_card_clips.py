@@ -540,7 +540,9 @@ def test_an_empty_prefix_is_refused(tmp_path):
 def response(*parts, finish_reason='STOP'):
     content = SimpleNamespace(parts=list(parts))
 
-    return SimpleNamespace(candidates=[SimpleNamespace(content=content, finish_reason=finish_reason)])
+    return SimpleNamespace(
+        candidates=[SimpleNamespace(content=content, finish_reason=finish_reason)], prompt_feedback=None
+    )
 
 
 def audio_part(data=b'\x00\x01', mime_type='audio/L16;codec=pcm;rate=24000'):
@@ -556,6 +558,16 @@ def test_the_audio_and_its_rate_are_read_from_the_answer():
 def test_an_answer_without_audio_is_a_failed_clip_not_an_empty_one():
     with pytest.raises(ClipFailed, match='OTHER'):
         record_card_clips.audio_from_response(response(finish_reason='OTHER'))
+
+
+def test_a_blocked_prompt_names_its_block_and_the_way_round_it():
+    # What Gemini answered for "I pick Voice of Victory.": no candidates, only the block.
+    blocked = SimpleNamespace(
+        candidates=None, prompt_feedback=SimpleNamespace(block_reason='PROHIBITED_CONTENT')
+    )
+
+    with pytest.raises(ClipFailed, match=r'PROHIBITED_CONTENT.*spoken_names'):
+        record_card_clips.audio_from_response(blocked)
 
 
 def test_audio_that_is_not_raw_pcm_is_refused():

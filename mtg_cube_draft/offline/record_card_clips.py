@@ -521,7 +521,17 @@ def audio_from_response(response: Any) -> Audio:
 
     A refusal is not an error: it comes back as a 200 with no audio in it. Raising here keeps it
     from being saved as an empty clip, which the resume rule would then count as done.
+
+    A blocked prompt has no candidates at all, only a block reason, and the block is on the words:
+    "I pick Voice of Victory." was blocked as PROHIBITED_CONTENT in every run, while the same
+    sentence with the name in quotes was not. So the reason is named, with the way round it.
     """
+    feedback = response.prompt_feedback
+    if feedback is not None and feedback.block_reason is not None:
+        raise ClipFailed(
+            f'the prompt was blocked ({feedback.block_reason}): the same words will be blocked again, '
+            f'so give the card another wording in [spoken_names]'
+        )
     finish_reasons = []
     for candidate in response.candidates or []:
         finish_reasons.append(str(candidate.finish_reason))
