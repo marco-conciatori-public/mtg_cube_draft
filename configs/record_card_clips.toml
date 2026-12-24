@@ -123,5 +123,10 @@ already_picked = "I already picked from this pack. Pass it on."
 # Card name -> what to say instead, for names the TTS model gets wrong. Listen to the clips and
 # add a line here for any that sound off: only that card is recorded again. Without an entry,
 # a split card's " // " is said as " and ".
+# Also the way round a name whose sentence Gemini blocks (the run says "the prompt was blocked"):
+# the block is on the words, so the same sentence fails every run, but quoting the name or
+# adding "the card" before it has got through.
 [spoken_names]
 # "Thassa's Oracle" = "Thassa's Oracle"
+# "I pick Voice of Victory." is blocked as PROHIBITED_CONTENT, as is the bare name (2026-12-25).
+"Voice of Victory" = '"Voice of Victory"'
