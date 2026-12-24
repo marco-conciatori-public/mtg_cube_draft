@@ -173,8 +173,8 @@ grey LOOK while the robot starts or looks (7caab51, deployed, [DESIGN 7](DESIGN.
 Deployed on 2026-12-25 (Jetson repo 4398968, `robot_main` restarted), to see there still: the vision
 mode's "target reached" jingle at the end of a draft, after its last pick is said (Marco, Jetson repo
 aed361f), heard in the whole draft, or in six looks after NEW DRAFT: three cards one at a time,
-alone on the mat, LOOK twice at each to confirm the count. And CubeCobra's draftbot picking (4.3,
-Jetson repo de9c439), its `draft_model.npz` copied into the submodule's `data/cube/`.
+alone on the mat, LOOK twice at each to confirm the count. Seen working there the same night:
+CubeCobra's draftbot picking (4.3, Jetson repo de9c439), Marco's first few picks with it.
 
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
 2.3's ratings are [M], and so is copying the clips to the robot as more are recorded.
@@ -1233,8 +1233,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       pick order. `mtg_cube_draft` f944e15, Jetson repo de9c439.
       **Deployed 2026-12-25**: the model's file copied to the Jetson, where
       `pick_engine.from_config()` loads it (no card unknown, 1.6 ms a pick),
-      and `robot_main` restarted. Its first picks at the table will be the next
-      draft's.
+      and `robot_main` restarted. Marco picked a few cards with it at the
+      robot the same night, and it worked.
 
 ## Phase 5: arm pointing
 
