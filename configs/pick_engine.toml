@@ -24,6 +24,11 @@ colour_bonus = 0.1
 # pick 12 of the first pack.
 commitment_cards = 10
 
+# The robot plays a sound before it says a pick rated this or more, whichever engine picked it
+# (DESIGN.md section 7). On CubeCobra's Elo 1750 is 23 of the 540 cards, the Power Nine among them,
+# about two picks a draft. On the scale of the ratings above, so it changes with it (PLAN 2.3).
+high_value_rating = 1750
+
 # --- CubeCobra's draftbot ------------------------------------------------------------------
 # Its model cut down to the cube, written on the PC by mtg_cube_draft/offline/build_draft_model.py.
 # Not committed (CubeCobra publishes the weights but states no licence for them, and this

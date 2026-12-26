@@ -220,6 +220,22 @@ def from_config(path: str | Path | None = None) -> PickEngine:
     raise ValueError(f'engine "{engine}" is not one of "{PICK_ORDER_ENGINE}" or "{DRAFT_MODEL_ENGINE}".')
 
 
+def high_value_cards(path: str | Path | None = None) -> frozenset[str]:
+    """
+    The oracle ids of the cards rated ``high_value_rating`` or more, whose pick the robot announces
+    with a sound (DESIGN.md section 7). By the pick order's rating whichever engine picks: the draft
+    model's score of a card moves with the pool, and what is a great card does not.
+    """
+    parameters = load_parameters(path)
+    threshold = parameters['high_value_rating']
+
+    return frozenset(
+        card.oracle_id
+        for card in read_pick_order(_resolve(parameters['pick_order']))
+        if card.rating >= threshold
+    )
+
+
 def read_pick_order(path: str | Path) -> list[RatedCard]:
     """The rows of a pick-order CSV, as :func:`write_pick_order` writes it or a person edits it."""
     path = Path(path)

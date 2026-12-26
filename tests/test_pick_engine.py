@@ -246,6 +246,22 @@ def test_a_relative_table_path_is_anchored_to_the_project_root(tmp_path, relocat
     assert len(order.cards) == len(TABLE)
 
 
+# --- the high-value cards ------------------------------------------------------------------
+
+
+def test_the_high_value_cards_are_those_rated_the_threshold_or_more(tmp_path):
+    ratings = {'over': 1800.0, 'at': 1750.0, 'under': 1749.9}
+    table = [RatedCard(oracle_id=name, name=name, colours='', rating=r) for name, r in ratings.items()]
+    pick_engine.write_pick_order(tmp_path / 'pick_order.csv', table)
+    parameters = tmp_path / 'pick_engine.toml'
+    parameters.write_text(
+        f'pick_order = "{(tmp_path / "pick_order.csv").as_posix()}"\nhigh_value_rating = 1750\n',
+        encoding='utf-8',
+    )
+
+    assert pick_engine.high_value_cards(parameters) == {'over', 'at'}
+
+
 # --- the shipped table ---------------------------------------------------------------------
 
 
@@ -275,3 +291,15 @@ def test_the_shipped_pick_order_rates_every_card_the_robot_can_read(shipped):
         readable = set(payload['oracle_ids'].tolist())
 
     assert readable - set(shipped.cards) == set()
+
+
+def test_the_shipped_threshold_keeps_the_high_value_cards_few(shipped):
+    """
+    The threshold is on the ratings' own scale, so ratings on another one (PLAN 2.3) would make the
+    robot's sound play at every pick, or never, with no error anywhere.
+    """
+    high_value = pick_engine.high_value_cards()
+    names = {shipped.cards[oracle_id].name for oracle_id in high_value}
+
+    assert 'Black Lotus' in names
+    assert len(high_value) <= 0.1 * len(shipped.cards)
