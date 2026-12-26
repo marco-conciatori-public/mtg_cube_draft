@@ -176,10 +176,9 @@ aed361f), heard in the whole draft, or in six looks after NEW DRAFT: three cards
 alone on the mat, LOOK twice at each to confirm the count. Seen working there the same night:
 CubeCobra's draftbot picking (4.3, Jetson repo de9c439), Marco's first few picks with it.
 
-To deploy when the robot is on: a cash register's ka-chink before a pick rated 1750 or more is said
-(Marco, 2026-12-26; [DESIGN 7](DESIGN.md#7-signalling-the-pick); d886958, Jetson repo 4f66627). On
-the Jetson only, and with the submodule updated as well as the pull, or the drafting does not
-start; then `robot_main` restarted. To hear there: a look at a pack with Sol Ring or a Mox.
+Deployed on 2026-12-26 (Jetson repo 4f66627, `robot_main` restarted), to hear there still: a cash
+register's ka-chink before a pick rated 1750 or more is said (Marco, d886958,
+[DESIGN 7](DESIGN.md#7-signalling-the-pick)). A look at a pack with Sol Ring or a Mox is enough.
 
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
 2.3's ratings are [M], and so is copying the clips to the robot as more are recorded.
