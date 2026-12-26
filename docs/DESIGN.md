@@ -1056,6 +1056,21 @@ Priority order, since 2026-12-13 (Marco):
    again after an UNDO. A table that takes the last card without a look, or
    ends with NEW DRAFT, does not hear it.
 
+   **A ka-chink before a high-value pick (Marco, 2026-12-26).** A cash
+   register, made in code, right before "I pick ..." on the same queue. High
+   value is a rating of 1750 or more in the pick order
+   (`high_value_rating` in `pick_engine.toml`): 23 of the 540 cards, the Power
+   Nine among them, about two picks a draft in simulated drafts, so it stays
+   special. By the rating whichever engine picks, since the draft model's
+   score of a card moves with the pool. Marco passed over the market price,
+   which the project does not have (and the cube is proxies). Only for the
+   pick, not for such a card seen in the pack: before another card's name it
+   would tell the table that a great card is being passed on. It plays every
+   time the pick is said, the same pack looked at again included, unlike the
+   jingle above, since it is part of that line. The threshold is on the
+   ratings' own scale, so other ratings (PLAN 2.3) need another; a test fails
+   when it takes in over a tenth of the cube, or leaves out Black Lotus.
+
    **No list of names in the strip (Marco, 2026-12-21).** It went, in both
    orientations. Under a pick it had room for three names at most in
    portrait and none in landscape, and while the robot looked again it

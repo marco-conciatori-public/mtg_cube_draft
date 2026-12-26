@@ -79,7 +79,7 @@ Jetson app drives it in the drafting sub-mode (`card_drafting/` in the Jetson
 repo), after the library's own focus sweep (`runtime/focus_sweep.py`).
 Since 4.2, `offline/build_draft_model.py` writes CubeCobra's draftbot cut down to the cube,
 `data/cube/draft_model.npz`, for `runtime/draft_model.py`, which picks since 4.3.
-568 tests passing, including a round trip
+571 tests passing, including a round trip
 that renders the mat and has `cv2.aruco` find all four markers at the
 millimetre positions the artifact promises, and synthetic photographs of cards
 laid on the rendered mat that the recogniser has to name and place.
@@ -175,6 +175,11 @@ mode's "target reached" jingle at the end of a draft, after its last pick is sai
 aed361f), heard in the whole draft, or in six looks after NEW DRAFT: three cards one at a time,
 alone on the mat, LOOK twice at each to confirm the count. Seen working there the same night:
 CubeCobra's draftbot picking (4.3, Jetson repo de9c439), Marco's first few picks with it.
+
+To deploy when the robot is on: a cash register's ka-chink before a pick rated 1750 or more is said
+(Marco, 2026-12-26; [DESIGN 7](DESIGN.md#7-signalling-the-pick); d886958, Jetson repo 4f66627). On
+the Jetson only, and with the submodule updated as well as the pull, or the drafting does not
+start; then `robot_main` restarted. To hear there: a look at a pack with Sol Ring or a Mox.
 
 Then 1.7's enrollment, **[M]** for feeding the cards: the scans' code comes first, without the robot.
 2.3's ratings are [M], and so is copying the clips to the robot as more are recorded.
@@ -1035,6 +1040,8 @@ and [11](DESIGN.md#11-tooling-and-python-versions).
       `configs/pick_order.csv`'s rating column, which holds Elo until then (2.2).
       `build_pick_order.py` overwrites the table, so once the ratings are
       hand-made, a rotation needs it to keep them rather than start again from Elo.
+      On another scale than Elo's, `high_value_rating` in `configs/pick_engine.toml`
+      changes with them ([DESIGN 7](DESIGN.md#7-signalling-the-pick)).
 - [x] 2.4 Say the pick out loud over the existing audio bridge (port 65435),
       from a clip recorded ahead for its card, and nothing when there is none
       yet. **[M]** for recording the clips, a few at a time, in pick-rating
